@@ -1,0 +1,37 @@
+# Gradle / Android 构建产物
+.gradle/
+build/
+**/build/
+.kotlin/
+captures/
+.externalNativeBuild/
+.cxx/
+*.apk
+*.ap_
+*.aab
+*.dex
+*.class
+output-metadata.json
+
+# 本地配置（含 SDK 路径 / 签名信息，绝不提交）
+local.properties
+keystore.properties
+*.jks
+*.keystore
+*.p12
+.env
+.env.*
+
+# IDE
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
+.fleet/
+
+# 系统与日志
+.DS_Store
+Thumbs.db
+*.log
+*.hprof

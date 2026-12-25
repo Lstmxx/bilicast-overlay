@@ -1,0 +1,2583 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BiliCast Overlay · 投屏悬浮球 · App 设计稿 v1.1</title>
+<!--
+  =====================================================================
+  BiliCast Overlay（投屏悬浮球）· App 高保真设计稿 v1.1
+  设计系统：Linear 深色精密工具骨架 + Vercel 单色浅色文档面语法
+            强调色 青绿 #2DD4BF（深色表面）/ #0F766E（浅色表面）
+            双表面语义：.ov 覆盖层（深色，强制不跟随系统）/ .pg 全屏页（浅色）
+            组件 CSS 只写一份，靠容器 class 切换表面；禁止组件内写死 HEX
+  画板基准：412 × 915 dp（1dp = 1px）
+  零外部依赖：内联 CSS / JS / SVG，file:// 直接打开
+  =====================================================================
+-->
+<style>
+/* ==================================================================
+   1. TOKENS  (DESIGN.md §2 / §3 / §5 / §6 / §9.4)
+   ================================================================== */
+:root{
+  --bc-accent:#2DD4BF; --bc-accent-press:#14B8A6; --bc-accent-ink:#0F766E;
+  --bc-accent-soft:rgba(45,212,191,.14); --bc-accent-on:#06231F;
+  --bc-accent-ink-soft:rgba(15,118,110,.10);
+  --bc-bili-pink:#FB7299; --bc-bili-pink-soft:rgba(251,114,153,.16); --bc-bili-pink-ink:#A81C48;
+
+  --bc-ov-s0:#0D1213; --bc-ov-s1:#141B1C; --bc-ov-s2:#1C2526; --bc-ov-s3:#263131;
+  --bc-ov-border:rgba(255,255,255,.08); --bc-ov-border-strong:rgba(255,255,255,.14);
+  --bc-ov-text-1:#F2F5F5; --bc-ov-text-2:#A9B6B5; --bc-ov-text-3:#7C8A8A; --bc-ov-text-dis:#5E6B6B;
+  --bc-ov-track:rgba(255,255,255,.16); --bc-ov-track-off:#465152; --bc-ov-track-off2:#2A3232;
+  --bc-scrim:rgba(0,0,0,.62); --bc-ball-bg:rgba(13,18,19,.88); --bc-warn-on:#1A1200;
+  --bc-sheet-bg:rgba(20,27,28,.94); --bc-toast-bg:rgba(35,45,46,.96);
+  --bc-shade-bg:rgba(0,0,0,.78); --bc-bubble-bg:#232D2E; --bc-mini-bg:rgba(13,18,19,.92); --bc-mask-bg:rgba(0,0,0,.28);
+
+  --bc-pg-bg:#F3F5F5; --bc-pg-card:#FFFFFF; --bc-pg-sunken:#EAEFEF;
+  --bc-pg-border:#E3E9E9; --bc-pg-border-strong:#CDD8D8;
+  --bc-pg-text-1:#0E1514; --bc-pg-text-2:#4A5858; --bc-pg-text-3:#637373; --bc-pg-text-dis:#9AA6A6;
+  --bc-pg-track:#DFE6E6;
+
+  --bc-success:#4ADE80; --bc-success-ink:#15803D;
+  --bc-warning:#F2B33D; --bc-warning-ink:#7A5300;
+  --bc-danger:#FF6B6B; --bc-danger-ink:#C0364D; --bc-danger-solid:#C93038;
+
+  /* B 站播放页占位底图（中性灰阶，禁止官方视觉） */
+  --bc-mk-bg:#121617; --bc-mk-1:#1F2425; --bc-mk-2:#2A2A2A; --bc-mk-3:#343A3B; --bc-mk-4:#40474A;
+
+  --bc-font-sans:"HarmonyOS Sans SC","PingFang SC","Noto Sans SC","Source Han Sans SC","Roboto",system-ui,-apple-system,sans-serif;
+  --bc-font-num:ui-monospace,"SF Mono","Roboto Mono",Menlo,"HarmonyOS Sans SC",monospace;
+
+  --bc-fs-display:28px; --bc-fs-h1:22px; --bc-fs-h2:18px; --bc-fs-h3:17px; --bc-fs-h4:16px;
+  --bc-fs-body:15px; --bc-fs-sm:13px; --bc-fs-label:12px; --bc-fs-cap:11px;
+  --bc-fs-time:15px; --bc-fs-time-sm:11px; --bc-fs-stat:28px;
+
+  --bc-sp-1:4px; --bc-sp-2:8px; --bc-sp-3:12px; --bc-sp-4:16px;
+  --bc-sp-5:20px; --bc-sp-6:24px; --bc-sp-8:32px; --bc-sp-10:40px;
+
+  --bc-r-xs:6px; --bc-r-sm:10px; --bc-r-md:12px; --bc-r-lg:14px;
+  --bc-r-xl:20px; --bc-r-pill:999px; --bc-r-ball:28px;
+
+  --bc-dur-1:120ms; --bc-dur-2:180ms; --bc-dur-3:220ms;
+  --bc-ease:cubic-bezier(.2,.8,.2,1); --bc-ease-out:cubic-bezier(.2,.9,.3,1);
+
+  --bc-shadow-sheet:0 -8px 32px rgba(0,0,0,.55), 0 -1px 0 rgba(255,255,255,.06);
+  --bc-shadow-ball:0 4px 16px rgba(0,0,0,.45), 0 0 0 1px rgba(255,255,255,.08);
+  --bc-shadow-toast:0 8px 24px rgba(0,0,0,.50);
+  --bc-shadow-menu:0 12px 32px rgba(0,0,0,.55), 0 0 0 1px rgba(255,255,255,.08);
+  --bc-shadow-card:0 1px 2px rgba(14,21,20,.06), 0 0 0 1px rgba(14,21,20,.04);
+
+  --bc-z-video:1; --bc-z-scrim:100; --bc-z-ball:200; --bc-z-mini:250;
+  --bc-z-sheet:300; --bc-z-menu:320; --bc-z-bubble:350; --bc-z-toast:400; --bc-z-notif:500;
+
+  --bc-touch:48px; --bc-btn-h:48px; --bc-ball:56px;
+}
+
+/* ---- 语义解析：覆盖层（深色，强制） ---- */
+.ov{
+  --bc-bg:var(--bc-ov-s1); --bc-bg-deep:var(--bc-ov-s0); --bc-card:var(--bc-ov-s2); --bc-card-hover:var(--bc-ov-s3);
+  --bc-border:var(--bc-ov-border); --bc-border-strong:var(--bc-ov-border-strong);
+  --bc-text-1:var(--bc-ov-text-1); --bc-text-2:var(--bc-ov-text-2); --bc-text-3:var(--bc-ov-text-3); --bc-text-dis:var(--bc-ov-text-dis);
+  --bc-track:var(--bc-ov-track); --bc-accent-text:var(--bc-accent); --bc-accent-fill:var(--bc-accent); --bc-on-accent:var(--bc-accent-on);
+  /* 双表面组件补充语义 */
+  --bc-btn2-bg:rgba(255,255,255,.06); --bc-press-bg:var(--bc-ov-s3); --bc-sunken:rgba(255,255,255,.04);
+  --bc-ghost-press:rgba(255,255,255,.06); --bc-pill-bg:rgba(255,255,255,.08);
+  --bc-danger-bg:rgba(255,107,107,.10); --bc-danger-bd:rgba(255,107,107,.28); --bc-danger-tx:#FFB4B4;
+  --bc-warn-bg:rgba(242,179,61,.10); --bc-warn-bd:rgba(242,179,61,.30); --bc-warn-tx:#F7D08A;
+  --bc-ok-bg:rgba(74,222,128,.12); --bc-ok-tx:var(--bc-success);
+  --bc-info-bg:rgba(45,212,191,.14); --bc-info-bd:rgba(45,212,191,.24); --bc-info-tx:#8FF0E2;
+  --bc-pk-bg:rgba(251,114,153,.16); --bc-pk-tx:var(--bc-bili-pink);
+  --bc-field-bg:var(--bc-ov-s2); --bc-switch-off:rgba(255,255,255,.14);
+  color:var(--bc-text-1); font-family:var(--bc-font-sans);
+}
+/* ---- 语义解析：全屏页（浅色） ---- */
+.pg{
+  --bc-bg:var(--bc-pg-bg); --bc-bg-deep:var(--bc-pg-sunken); --bc-card:var(--bc-pg-card); --bc-card-hover:#F7FAFA;
+  --bc-border:var(--bc-pg-border); --bc-border-strong:var(--bc-pg-border-strong);
+  --bc-text-1:var(--bc-pg-text-1); --bc-text-2:var(--bc-pg-text-2); --bc-text-3:var(--bc-pg-text-3); --bc-text-dis:var(--bc-pg-text-dis);
+  --bc-track:var(--bc-pg-track); --bc-accent-text:var(--bc-accent-ink); --bc-accent-fill:var(--bc-accent-ink); --bc-on-accent:#FFFFFF;
+  --bc-btn2-bg:#FFFFFF; --bc-press-bg:#EAEFEF; --bc-sunken:#EAEFEF;
+  --bc-ghost-press:rgba(14,21,20,.05); --bc-pill-bg:rgba(14,21,20,.06);
+  --bc-danger-bg:rgba(192,54,77,.08); --bc-danger-bd:rgba(192,54,77,.28); --bc-danger-tx:var(--bc-danger-ink);
+  --bc-warn-bg:rgba(122,83,0,.10); --bc-warn-bd:rgba(122,83,0,.26); --bc-warn-tx:var(--bc-warning-ink);
+  --bc-ok-bg:rgba(21,128,61,.10); --bc-ok-tx:var(--bc-success-ink);
+  --bc-info-bg:rgba(15,118,110,.10); --bc-info-bd:rgba(15,118,110,.22); --bc-info-tx:var(--bc-accent-ink);
+  --bc-pk-bg:#FCE4EC; --bc-pk-tx:var(--bc-bili-pink-ink);
+  --bc-field-bg:#FFFFFF; --bc-switch-off:#C9D2D2;
+  color:var(--bc-text-1); font-family:var(--bc-font-sans);
+}
+.pg--dark{
+  --bc-bg:var(--bc-ov-s1); --bc-bg-deep:var(--bc-ov-s0); --bc-card:var(--bc-ov-s2); --bc-card-hover:var(--bc-ov-s3);
+  --bc-border:var(--bc-ov-border); --bc-border-strong:var(--bc-ov-border-strong);
+  --bc-text-1:var(--bc-ov-text-1); --bc-text-2:var(--bc-ov-text-2); --bc-text-3:var(--bc-ov-text-3); --bc-text-dis:var(--bc-ov-text-dis);
+  --bc-track:var(--bc-ov-track); --bc-accent-text:var(--bc-accent); --bc-accent-fill:var(--bc-accent); --bc-on-accent:var(--bc-accent-on);
+}
+.bc-num{font-family:var(--bc-font-num); font-variant-numeric:tabular-nums; font-feature-settings:"tnum" 1;}
+
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
+  .bc-sheet{background:rgba(20,27,28,.97) !important;}
+  .bc-mini{background:rgba(13,18,19,.97) !important;}
+  .bc-toast{background:rgba(35,45,46,.98) !important;}
+}
+
+/* ==================================================================
+   2. CHROME  (桌面演示壳 — 浅色中性，非 App UI)
+   ================================================================== */
+*,*::before,*::after{box-sizing:border-box}
+[hidden]{display:none !important}
+html,body{margin:0;padding:0}
+body{font-family:var(--bc-font-sans);font-size:14px;color:var(--bc-pg-text-1);background:var(--bc-pg-bg);-webkit-font-smoothing:antialiased}
+button{font-family:inherit}
+h1,h2,h3,h4,p,figure{margin:0}
+
+.ch-top{position:sticky;top:0;z-index:900;display:flex;align-items:center;gap:18px;height:58px;padding:0 22px;background:var(--bc-pg-bg);border-bottom:1px solid var(--bc-pg-border)}
+.ch-brand{display:flex;align-items:center;gap:10px;min-width:0}
+.ch-mark{width:32px;height:32px;flex:none;border-radius:50%;background:var(--bc-ov-s0);color:var(--bc-accent);display:grid;place-items:center}
+.ch-name{font-size:14px;font-weight:600;line-height:1.3;white-space:nowrap}
+.ch-sub{font-size:11px;color:var(--bc-pg-text-3);line-height:1.3}
+.ch-tabs{display:flex;gap:3px;margin:0 auto;padding:3px;border-radius:11px;background:var(--bc-pg-sunken)}
+.ch-tab{height:32px;padding:0 16px;border:0;border-radius:8px;background:none;font-size:13px;font-weight:500;color:var(--bc-pg-text-2);cursor:pointer;white-space:nowrap}
+.ch-tab[aria-selected="true"]{background:var(--bc-pg-card);color:var(--bc-pg-text-1);box-shadow:0 0 0 1px var(--bc-pg-border),0 1px 2px rgba(14,21,20,.05)}
+.ch-meta{font-size:11px;color:var(--bc-pg-text-3);white-space:nowrap;font-family:var(--bc-font-num)}
+
+.panel{background:var(--bc-pg-card);border:1px solid var(--bc-pg-border);border-radius:14px;box-shadow:var(--bc-shadow-card)}
+.panel-h{display:flex;align-items:center;justify-content:space-between;padding:11px 14px;border-bottom:1px solid var(--bc-pg-border);font-size:12px;font-weight:600;color:var(--bc-pg-text-2);letter-spacing:.02em}
+.panel-h span{font-family:var(--bc-font-num);font-weight:400;color:var(--bc-pg-text-3);font-size:11px}
+
+/* Tab 1 */
+.t1{display:grid;grid-template-columns:238px minmax(0,1fr) 306px;gap:18px;max-width:1560px;margin:0 auto;padding:18px 22px 48px;align-items:start}
+.col{min-width:0}
+.script{padding:6px 0 8px;max-height:calc(100vh - 150px);overflow-y:auto}
+.step{display:flex;gap:9px;align-items:flex-start;width:100%;padding:7px 14px;border:0;background:none;text-align:left;cursor:pointer;color:var(--bc-pg-text-2);font-size:13px;line-height:1.35}
+.step:hover{background:var(--bc-pg-sunken)}
+.step[aria-current="true"]{background:var(--bc-accent-ink-soft);color:var(--bc-pg-text-1);font-weight:600}
+.step-n{flex:none;width:16px;padding-top:1px;font-family:var(--bc-font-num);font-size:11px;color:var(--bc-pg-text-3)}
+.step[aria-current="true"] .step-n{color:var(--bc-accent-ink)}
+.step-prd{display:block;margin-top:2px;font-family:var(--bc-font-num);font-size:10px;font-weight:400;color:var(--bc-pg-text-3)}
+.stage{display:flex;flex-direction:column;align-items:center;gap:12px}
+.dev{position:relative;width:436px;height:939px;padding:12px;border-radius:52px;background:var(--bc-ov-s0);box-shadow:0 26px 70px rgba(14,21,20,.30),inset 0 0 0 1px rgba(255,255,255,.07)}
+.dev-punch{position:absolute;top:20px;left:50%;z-index:4;width:11px;height:11px;margin-left:-5.5px;border-radius:50%;background:var(--bc-ov-s0);box-shadow:inset 0 0 0 1px rgba(0,0,0,.9)}
+.dev-screen{position:relative;z-index:1;width:412px;height:915px;border-radius:40px;overflow:hidden;background:var(--bc-pg-bg)}
+.hint{font-size:12px;color:var(--bc-pg-text-3);text-align:center}
+.console{padding:10px}
+.cbtn{display:flex;align-items:center;gap:9px;width:100%;height:38px;padding:0 11px;margin-bottom:6px;border:1px solid var(--bc-pg-border);border-radius:9px;background:var(--bc-pg-card);font-size:12.5px;color:var(--bc-pg-text-1);text-align:left;cursor:pointer}
+.cbtn:hover{background:var(--bc-pg-sunken)}
+.cbtn:active{transform:scale(.995)}
+.cbtn.is-on{background:var(--bc-accent-ink-soft);border-color:rgba(15,118,110,.30)}
+.cbtn-dot{flex:none;width:6px;height:6px;border-radius:50%;background:var(--bc-pg-border-strong)}
+.cbtn.is-on .cbtn-dot{background:var(--bc-accent-ink)}
+.cbtn em{margin-left:auto;font-style:normal;font-family:var(--bc-font-num);font-size:11px;color:var(--bc-pg-text-3)}
+.readout{display:flex;align-items:center;gap:9px;margin-top:12px;padding:10px 12px;border-radius:10px;background:var(--bc-pg-sunken);font-family:var(--bc-font-num);font-size:13px}
+.readout i{width:7px;height:7px;border-radius:50%;background:var(--bc-pg-text-3);flex:none}
+.readout.is-live i{background:var(--bc-accent-ink)}
+.readout.is-bad i{background:var(--bc-danger-ink)}
+.readout b{font-weight:600}
+.readout span{margin-left:auto;font-size:11px;color:var(--bc-pg-text-3)}
+.acc{margin-top:10px;padding:11px 12px;border-radius:10px;background:var(--bc-pg-sunken);font-size:12px;line-height:1.6;color:var(--bc-pg-text-2)}
+.acc b{display:block;margin-bottom:4px;font-family:var(--bc-font-num);font-size:11px;font-weight:500;color:var(--bc-accent-ink);letter-spacing:.02em}
+
+/* Tab 2 — 画板总览 */
+.t2{max-width:1560px;margin:0 auto;padding:6px 22px 60px}
+.grp{margin-top:26px}
+.grp-h{display:flex;align-items:baseline;gap:10px;padding-bottom:10px;border-bottom:1px solid var(--bc-pg-border);font-size:13px;font-weight:600;color:var(--bc-pg-text-1)}
+.grp-h span{font-family:var(--bc-font-num);font-size:11px;font-weight:400;color:var(--bc-pg-text-3)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:20px;margin-top:16px}
+.gcard{display:flex;flex-direction:column;gap:9px}
+.gthumb{position:relative;width:300px;max-width:100%;height:667px;overflow:hidden;border-radius:16px;background:var(--bc-pg-sunken);box-shadow:0 0 0 1px var(--bc-pg-border)}
+.gscale{width:412px;height:915px;transform:scale(.7282);transform-origin:top left}
+.gcap{display:flex;flex-wrap:wrap;align-items:baseline;gap:7px;font-size:12.5px;line-height:1.45}
+.gid{font-family:var(--bc-font-num);font-size:11px;color:var(--bc-pg-text-3)}
+.gcap b{font-weight:600}
+.gprd{font-family:var(--bc-font-num);font-size:10.5px;color:var(--bc-accent-ink);background:var(--bc-accent-ink-soft);padding:1px 6px;border-radius:5px}
+.gnote{width:100%;font-size:11.5px;color:var(--bc-pg-text-3);line-height:1.5}
+
+/* Tab 3 — 设计规范 */
+.t3{max-width:1180px;margin:0 auto;padding:8px 22px 70px}
+.sp-h{margin:30px 0 12px;font-size:18px;font-weight:600}
+.sp-h em{font-style:normal;font-family:var(--bc-font-num);font-size:11px;font-weight:400;color:var(--bc-pg-text-3);margin-left:8px}
+.dcards{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:14px}
+.dcard{padding:16px;border:1px solid var(--bc-pg-border);border-radius:14px;background:var(--bc-pg-card);box-shadow:var(--bc-shadow-card)}
+.dcard-n{font-family:var(--bc-font-num);font-size:11px;color:var(--bc-accent-ink)}
+.dcard h3{margin:6px 0 6px;font-size:15px;font-weight:600}
+.dcard p{font-size:12.5px;line-height:1.65;color:var(--bc-pg-text-2)}
+.pal{display:grid;grid-template-columns:repeat(auto-fill,minmax(196px,1fr));gap:10px}
+.sw{display:flex;align-items:center;gap:10px;padding:9px;border:1px solid var(--bc-pg-border);border-radius:10px;background:var(--bc-pg-card)}
+.sw-c{flex:none;width:38px;height:38px;border-radius:8px;box-shadow:inset 0 0 0 1px rgba(14,21,20,.10)}
+.sw-t{min-width:0}
+.sw-n{font-family:var(--bc-font-num);font-size:11px;color:var(--bc-pg-text-1)}
+.sw-v{font-family:var(--bc-font-num);font-size:10.5px;color:var(--bc-pg-text-3)}
+.sw-u{font-size:11px;color:var(--bc-pg-text-2)}
+.wall{display:flex;flex-wrap:wrap;gap:12px}
+.wall-ov{padding:16px;border-radius:14px;background:var(--bc-ov-s1);border:1px solid var(--bc-ov-border)}
+.wall-pg{padding:16px;border-radius:14px;background:var(--bc-pg-card);border:1px solid var(--bc-pg-border)}
+.wall-hscroll{display:flex;gap:16px;overflow-x:auto;padding:16px;border-radius:14px;background:var(--bc-ov-s1);border:1px solid var(--bc-ov-border)}
+.wcell{flex:none;width:142px}
+.wcell-t{margin-top:8px;font-size:11px;color:var(--bc-ov-text-3);font-family:var(--bc-font-num)}
+.wlabel{margin:0 0 8px;font-size:11px;color:var(--bc-pg-text-3);font-family:var(--bc-font-num)}
+.type-row{display:flex;align-items:baseline;gap:18px;padding:9px 0;border-bottom:1px solid var(--bc-pg-border)}
+.type-row code{flex:none;width:150px;font-family:var(--bc-font-num);font-size:11px;color:var(--bc-pg-text-3)}
+.iclist{display:grid;grid-template-columns:repeat(auto-fill,minmax(78px,1fr));gap:10px}
+.icitem{display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 4px;border:1px solid var(--bc-pg-border);border-radius:10px;background:var(--bc-pg-card);color:var(--bc-pg-text-1)}
+.icitem span{font-family:var(--bc-font-num);font-size:9.5px;color:var(--bc-pg-text-3)}
+.ruler{display:flex;align-items:flex-end;gap:10px}
+.ruler div{display:flex;flex-direction:column;align-items:center;gap:6px;font-family:var(--bc-font-num);font-size:10px;color:var(--bc-pg-text-3)}
+.ruler i{display:block;width:34px;background:var(--bc-pg-sunken);border-radius:4px;border:1px solid var(--bc-pg-border)}
+.radii{display:flex;gap:12px;flex-wrap:wrap}
+.radii div{display:flex;flex-direction:column;align-items:center;gap:6px;font-family:var(--bc-font-num);font-size:10px;color:var(--bc-pg-text-3)}
+.radii i{display:block;width:56px;height:44px;background:var(--bc-pg-sunken);border:1px solid var(--bc-pg-border)}
+
+/* ==================================================================
+   3. SCREEN / DEVICE 画板容器
+   ================================================================== */
+.scr{position:relative;width:412px;height:915px;overflow:hidden;font-family:var(--bc-font-sans);background:var(--bc-bg)}
+.scr *::-webkit-scrollbar{width:0;height:0}
+.scr *{scrollbar-width:none}
+
+/* 状态栏 */
+.sb{position:absolute;top:0;left:0;right:0;z-index:150;display:flex;align-items:center;justify-content:space-between;height:28px;padding:0 15px;font-size:12px;font-weight:600;color:var(--bc-ov-text-1);letter-spacing:.02em}
+.sb[data-t="light"]{color:var(--bc-pg-text-1)}
+.sb-r{display:flex;align-items:center;gap:5px}
+.sb-r svg{display:block}
+
+/* B 站播放页占位底图（中性灰阶） */
+.bc-video-mock{position:absolute;inset:0;z-index:var(--bc-z-video);background:var(--bc-mk-bg);overflow:hidden}
+.vm-top{display:flex;align-items:center;gap:10px;height:44px;margin-top:28px;padding:0 14px}
+.vm-top .vm-ic{color:var(--bc-mk-4)}
+.vm-blk{display:block;height:10px;border-radius:5px;background:var(--bc-mk-3)}
+.vm-blk.w60{width:96px}.vm-blk.w40{width:64px}.vm-blk.w28{width:44px}.vm-blk.w20{width:32px}
+.vm-blk.w100{width:100%}.vm-blk.w70{width:70%}
+.vm-video{position:relative;height:232px;background:var(--bc-mk-2)}
+.vm-abs{position:absolute;border-radius:6px;background:var(--bc-mk-3)}
+.vm-abs.a{left:26px;top:34px;width:120px;height:72px;opacity:.55}
+.vm-abs.b{right:34px;top:58px;width:88px;height:52px;opacity:.40}
+.vm-abs.c{left:120px;bottom:52px;width:150px;height:26px;opacity:.30}
+.vm-play{position:absolute;left:50%;top:44%;width:0;height:0;margin:-20px 0 0 -12px;border-left:34px solid var(--bc-mk-4);border-top:20px solid transparent;border-bottom:20px solid transparent;opacity:.5}
+.vm-ctrl{position:absolute;left:0;right:0;bottom:0;height:42px;padding:0 14px;display:flex;flex-direction:column;justify-content:center;gap:8px;background:var(--bc-mask-bg)}
+.vm-ctrl-bar{display:flex;align-items:center;gap:10px}
+.vm-line{position:relative;flex:1;height:3px;border-radius:2px;background:var(--bc-mk-3)}
+.vm-line i{position:absolute;left:0;top:0;bottom:0;width:28%;border-radius:2px;background:var(--bc-mk-4)}
+.vm-body{padding:16px 16px 0}
+.vm-row{display:flex;gap:8px;margin-bottom:10px}
+.vm-acts{display:flex;gap:22px;margin:16px 0 18px}
+.vm-act{display:flex;flex-direction:column;align-items:center;gap:6px}
+.vm-act i{display:block;width:32px;height:32px;border-radius:50%;background:var(--bc-mk-1)}
+.vm-cmt{display:flex;gap:10px;margin-bottom:14px}
+.vm-cmt i{flex:none;width:28px;height:28px;border-radius:50%;background:var(--bc-mk-1)}
+.vm-cmt div{flex:1;display:flex;flex-direction:column;gap:7px;padding-top:4px}
+.vm-pinkdot{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--bc-bili-pink);opacity:.85}
+
+/* ==================================================================
+   4. COMPONENTS  (双表面 · 只写一份)
+   ================================================================== */
+.ic{display:block;flex:none}
+
+/* --- 4.1 Button --- */
+.bc-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:48px;padding:0 20px;border:1px solid transparent;border-radius:12px;background:none;font-family:var(--bc-font-sans);font-size:15px;font-weight:600;line-height:1;color:var(--bc-text-1);cursor:pointer;transition:background var(--bc-dur-1) var(--bc-ease),transform var(--bc-dur-1) var(--bc-ease),opacity var(--bc-dur-1) var(--bc-ease)}
+.bc-btn.is-block{width:100%}
+.bc-btn.is-sm{height:40px;padding:0 14px;font-size:13px;border-radius:10px}
+.bc-btn.is-primary{background:var(--bc-accent-fill);color:var(--bc-on-accent)}
+.bc-btn.is-primary:active{background:var(--bc-accent-press);transform:scale(.985)}
+.bc-btn.is-secondary{background:var(--bc-btn2-bg);border-color:var(--bc-border-strong);color:var(--bc-text-1)}
+.bc-btn.is-secondary:active{background:var(--bc-press-bg)}
+.bc-btn.is-ghost{background:none;color:var(--bc-text-2);font-weight:500}
+.bc-btn.is-ghost:active{background:var(--bc-ghost-press)}
+.bc-btn.is-danger{background:var(--bc-danger-bg);border-color:var(--bc-danger-bd);color:var(--bc-danger-tx)}
+.bc-btn.is-danger:active{background:var(--bc-danger-bd)}
+.bc-btn.is-danger-solid{background:var(--bc-danger-solid);color:var(--bc-ov-text-1)}
+.bc-btn:disabled,.bc-btn[aria-disabled="true"]{background:var(--bc-pill-bg);border-color:transparent;color:var(--bc-text-dis);cursor:not-allowed;transform:none}
+.bc-btn.is-loading{opacity:.86}
+.bc-btn-reason{width:100%}
+.bc-reason{display:flex;align-items:flex-start;justify-content:center;gap:6px;margin-top:8px;font-size:12px;line-height:1.4;color:var(--bc-text-3);text-align:center}
+.bc-reason svg{margin-top:1px}
+
+/* --- 4.2 Card / Row --- */
+.bc-card{padding:16px;border:1px solid var(--bc-border);border-radius:14px;background:var(--bc-card)}
+.bc-card.is-tight{padding:12px 14px}
+.bc-row{display:flex;align-items:center;gap:12px;min-height:56px;padding:13px 16px}
+.bc-row+.bc-row{box-shadow:inset 0 1px 0 var(--bc-border)}
+.bc-row-ic{flex:none;color:var(--bc-text-2)}
+.bc-row-tx{flex:1;min-width:0}
+.bc-row-t{font-size:15px;line-height:1.35;color:var(--bc-text-1)}
+.bc-row-s{margin-top:2px;font-size:13px;line-height:1.4;color:var(--bc-text-2)}
+.bc-row-end{flex:none;display:flex;align-items:center;gap:8px;font-size:13px;color:var(--bc-text-3)}
+
+/* --- 4.3 Radio / Seg --- */
+.bc-radio{display:flex;align-items:center;gap:12px;width:100%;min-height:48px;padding:6px 2px;border:0;background:none;text-align:left;cursor:pointer;color:var(--bc-text-1)}
+.bc-radio__ring{position:relative;flex:none;width:20px;height:20px;border-radius:50%;box-shadow:inset 0 0 0 1.5px var(--bc-border-strong);transition:box-shadow var(--bc-dur-1) var(--bc-ease)}
+.bc-radio[aria-checked="true"] .bc-radio__ring{box-shadow:inset 0 0 0 2px var(--bc-accent-fill)}
+.bc-radio[aria-checked="true"] .bc-radio__ring::after{content:"";position:absolute;left:50%;top:50%;width:8px;height:8px;margin:-4px 0 0 -4px;border-radius:50%;background:var(--bc-accent-fill)}
+.bc-radio__tx{flex:1;min-width:0;font-size:15px;line-height:1.35}
+.bc-radio__sub{font-size:13px;color:var(--bc-text-3)}
+.bc-radio__sub.is-warn{color:var(--bc-warn-tx)}
+.bc-radio[aria-disabled="true"]{opacity:.5;cursor:not-allowed}
+.bc-radio__tag{flex:none;padding:1px 6px;border-radius:5px;background:var(--bc-pk-bg);color:var(--bc-pk-tx);font-size:10.5px;font-weight:500}
+.bc-seg{display:flex;height:36px;padding:3px;border-radius:10px;background:var(--bc-pill-bg)}
+.bc-seg button{flex:1;border:0;border-radius:8px;background:none;font-size:13px;font-weight:500;color:var(--bc-text-2);cursor:pointer}
+.bc-seg button[aria-selected="true"]{background:var(--bc-card);color:var(--bc-text-1);box-shadow:0 0 0 1px var(--bc-border-strong)}
+
+/* --- 4.4 Slider / Switch --- */
+.bc-slider{position:relative;flex:1;height:44px;display:flex;align-items:center;cursor:pointer}
+.bc-slider__track{position:relative;width:100%;height:4px;border-radius:2px;background:var(--bc-track)}
+.bc-slider__fill{position:absolute;left:0;top:0;bottom:0;border-radius:2px;background:var(--bc-accent-fill)}
+.bc-slider__thumb{position:absolute;top:50%;width:18px;height:18px;margin:-9px 0 0 -9px;border-radius:50%;background:var(--bc-ov-text-1);box-shadow:0 0 0 2px var(--bc-accent-fill),0 2px 6px rgba(0,0,0,.4);transition:width var(--bc-dur-1),height var(--bc-dur-1),margin var(--bc-dur-1),box-shadow var(--bc-dur-1)}
+.bc-slider.is-drag .bc-slider__thumb,.bc-slider:active .bc-slider__thumb{width:22px;height:22px;margin:-11px 0 0 -11px;box-shadow:0 0 0 2px var(--bc-accent-fill),0 0 0 8px var(--bc-accent-soft)}
+.bc-slider.is-off{pointer-events:none}
+.bc-slider.is-off .bc-slider__track{background:var(--bc-ov-track-off)}
+.bc-slider.is-off .bc-slider__fill{background:var(--bc-ov-track-off)}
+.bc-slider.is-off .bc-slider__thumb{display:none}
+.bc-switch{position:relative;flex:none;width:44px;height:24px;border:0;padding:0;border-radius:12px;background:var(--bc-switch-off);cursor:pointer;transition:background var(--bc-dur-1) var(--bc-ease)}
+.bc-switch::after{content:"";position:absolute;top:2px;left:2px;width:20px;height:20px;border-radius:50%;background:var(--bc-pg-card);transition:transform var(--bc-dur-1) var(--bc-ease)}
+.bc-switch[aria-checked="true"]{background:var(--bc-accent-fill)}
+.bc-switch[aria-checked="true"]::after{transform:translateX(20px)}
+
+/* --- 4.5 Pill / IconBtn --- */
+.bc-pill{display:inline-flex;align-items:center;gap:6px;height:22px;padding:0 8px;border-radius:999px;background:var(--bc-pill-bg);font-size:11px;font-weight:500;line-height:22px;color:var(--bc-text-2);white-space:nowrap}
+.bc-pill i{width:6px;height:6px;border-radius:50%;background:currentColor;flex:none}
+.bc-pill.is-casting{background:var(--bc-accent-soft);color:var(--bc-accent-text)}
+.bc-pill.is-warn{background:var(--bc-warn-bg);color:var(--bc-warn-tx)}
+.bc-pill.is-danger{background:var(--bc-danger-bg);color:var(--bc-danger-tx)}
+.bc-pill.is-ok{background:var(--bc-ok-bg);color:var(--bc-ok-tx)}
+.bc-pill.is-source,.bc-pill.is-member{background:var(--bc-pk-bg);color:var(--bc-pk-tx)}
+.bc-iconbtn{flex:none;display:inline-grid;place-items:center;width:40px;height:40px;padding:0;border:0;border-radius:10px;background:none;color:var(--bc-text-2);cursor:pointer;transition:background var(--bc-dur-1) var(--bc-ease)}
+.bc-iconbtn:active{background:var(--bc-ghost-press)}
+.bc-iconbtn:disabled{color:var(--bc-text-dis);cursor:not-allowed}
+.bc-iconbtn.is-32{width:32px;height:32px}
+
+/* --- 4.6 Toast --- */
+.bc-toast{position:absolute;left:50%;bottom:26px;z-index:var(--bc-z-toast);display:flex;align-items:center;gap:8px;max-width:320px;padding:10px 14px;border:1px solid var(--bc-border-strong);border-radius:12px;background:var(--bc-toast-bg);-webkit-backdrop-filter:blur(20px) saturate(120%);backdrop-filter:blur(20px) saturate(120%);box-shadow:var(--bc-shadow-toast);font-size:13px;line-height:1.45;color:var(--bc-ov-text-1);transform:translateX(-50%);pointer-events:none}
+.bc-toast.is-enter{animation:toastIn 160ms var(--bc-ease)}
+.bc-toast.is-ok svg{color:var(--bc-accent)}
+
+/* --- 4.7 Bottom Sheet --- */
+.bc-scrim{position:absolute;inset:0;z-index:var(--bc-z-scrim);background:var(--bc-scrim)}
+.bc-sheet{position:absolute;left:0;right:0;bottom:0;z-index:var(--bc-z-sheet);max-height:88%;padding:8px 16px 16px;border-top:1px solid var(--bc-border);border-radius:20px 20px 0 0;background:var(--bc-sheet-bg);-webkit-backdrop-filter:blur(20px) saturate(120%);backdrop-filter:blur(20px) saturate(120%);box-shadow:var(--bc-shadow-sheet);overflow-y:auto;isolation:isolate}
+.bc-sheet.is-enter{animation:sheetIn 200ms var(--bc-ease)}
+.bc-sheet__handle{width:36px;height:4px;margin:0 auto 6px;border-radius:2px;background:rgba(255,255,255,.22)}
+.bc-sheet__head{display:flex;align-items:center;justify-content:space-between;height:44px}
+.bc-sheet__title{font-size:17px;font-weight:600;line-height:1.4;color:var(--bc-ov-text-1)}
+.bc-hr{height:1px;margin:10px 0;background:var(--bc-border)}
+
+/* --- 4.8 Progress (7 states) --- */
+.bc-progress{position:relative;margin-top:12px}
+.bc-progress__hit{position:relative;display:flex;align-items:center;height:40px;touch-action:none}
+.bc-progress__track{position:relative;width:100%;height:4px;border-radius:2px;background:var(--bc-track);transition:background var(--bc-dur-1) var(--bc-ease)}
+.bc-progress__fill{position:absolute;left:0;top:0;bottom:0;border-radius:2px;background:var(--bc-accent-fill);transition:width var(--bc-dur-2) var(--bc-ease-out)}
+.bc-progress__thumb{position:absolute;top:50%;width:18px;height:18px;margin:-9px 0 0 -9px;border-radius:50%;background:var(--bc-ov-text-1);box-shadow:0 0 0 2px var(--bc-accent-fill),0 2px 6px rgba(0,0,0,.4);transition:left var(--bc-dur-2) var(--bc-ease-out),width var(--bc-dur-1),height var(--bc-dur-1),margin var(--bc-dur-1),box-shadow var(--bc-dur-1)}
+.bc-progress__pulse{position:absolute;top:50%;width:24px;height:2px;margin:-1px 0 0 -12px;border-radius:1px;background:var(--bc-accent-fill);animation:bcPulse 1.2s ease-in-out infinite}
+.bc-progress__bubble{position:absolute;left:50%;bottom:calc(50% + 10px);z-index:var(--bc-z-bubble);padding:6px 10px;border:1px solid var(--bc-border-strong);border-radius:8px;background:var(--bc-bubble-bg);font-family:var(--bc-font-num);font-size:13px;font-weight:500;color:var(--bc-ov-text-1);white-space:nowrap;transform:translateX(-50%);opacity:0;pointer-events:none;transition:opacity var(--bc-dur-1) var(--bc-ease)}
+.bc-progress__bubble::after{content:"";position:absolute;left:50%;bottom:-5px;width:8px;height:8px;margin-left:-4px;background:var(--bc-bubble-bg);border-right:1px solid var(--bc-border-strong);border-bottom:1px solid var(--bc-border-strong);transform:rotate(45deg)}
+.bc-progress__times{display:flex;align-items:baseline;justify-content:space-between;margin-top:2px}
+.bc-progress__cur{min-width:44px;font-size:var(--bc-fs-time);font-weight:500;line-height:1.2;color:var(--bc-ov-text-1);white-space:nowrap;transition:color var(--bc-dur-1)}
+.bc-progress__dur{min-width:44px;font-size:var(--bc-fs-time);font-weight:500;line-height:1.2;color:var(--bc-ov-text-2);text-align:right;white-space:nowrap}
+.bc-progress__note{display:flex;align-items:center;gap:6px;margin-top:6px;font-size:13px;line-height:1.45;color:var(--bc-ov-text-2)}
+
+.bc-progress[data-state="dragging"] .bc-progress__fill{transition:none}
+.bc-progress[data-state="dragging"] .bc-progress__thumb{transition:none;width:22px;height:22px;margin:-11px 0 0 -11px;box-shadow:0 0 0 2px var(--bc-accent-fill),0 0 0 8px var(--bc-accent-soft)}
+.bc-progress[data-state="dragging"] .bc-progress__bubble{opacity:1}
+.bc-progress[data-state="dragging"] .bc-progress__cur{color:var(--bc-accent-text)}
+.bc-progress[data-state="dragging"] .bc-progress__hit{cursor:grabbing}
+
+.bc-progress[data-state="seeking"] .bc-progress__fill{opacity:.8}
+.bc-progress[data-state="seeking"] .bc-progress__thumb{width:16px;height:16px;margin:-8px 0 0 -8px;background:transparent;box-shadow:none;border:2px solid var(--bc-track);border-top-color:var(--bc-accent-fill);animation:bcSpin .8s linear infinite}
+.bc-progress[data-state="seeking"] .bc-progress__cur{color:var(--bc-accent-text)}
+
+.bc-progress[data-state="success"] .bc-progress__cur{color:var(--bc-accent-text)}
+.bc-progress[data-state="success"] .bc-progress__fill{animation:bcFlash 200ms var(--bc-ease)}
+
+.bc-progress[data-state="rollback"] .bc-progress__track{box-shadow:0 0 0 1px var(--bc-warning)}
+.bc-progress[data-state="rollback"] .bc-progress__fill{transition:width 200ms ease-out}
+
+.bc-progress[data-state="locked"] .bc-progress__track{background:var(--bc-ov-track-off)}
+.bc-progress[data-state="locked"] .bc-progress__fill{background:var(--bc-ov-track-off)}
+.bc-progress[data-state="locked"] .bc-progress__thumb{display:none}
+.bc-progress[data-state="locked"] .bc-progress__hit{pointer-events:none}
+.bc-progress[data-state="locked"] .bc-progress__cur,.bc-progress[data-state="locked"] .bc-progress__dur{color:var(--bc-ov-text-2)}
+
+.bc-progress[data-state="offline"] .bc-progress__track{background:var(--bc-ov-track-off2);opacity:.55}
+.bc-progress[data-state="offline"] .bc-progress__fill{background:var(--bc-ov-track-off);opacity:.55}
+.bc-progress[data-state="offline"] .bc-progress__thumb{display:none}
+.bc-progress[data-state="offline"] .bc-progress__hit{pointer-events:none}
+.bc-progress[data-state="offline"] .bc-progress__cur,.bc-progress[data-state="offline"] .bc-progress__dur{color:var(--bc-ov-text-2)}
+
+/* --- 4.9 ErrorBar --- */
+.bc-errorbar{display:flex;gap:10px;padding:11px 13px;border:1px solid var(--bc-danger-bd);border-radius:12px;background:var(--bc-danger-bg)}
+.bc-errorbar__ic{flex:none;margin-top:1px;color:var(--bc-danger-tx)}
+.bc-errorbar__bd{flex:1;min-width:0}
+.bc-errorbar__t{font-size:14px;font-weight:600;line-height:1.4;color:var(--bc-danger-tx)}
+.bc-errorbar__s{margin-top:2px;font-size:13px;line-height:1.45;color:var(--bc-text-2)}
+.bc-errorbar__acts{display:flex;justify-content:flex-end;gap:4px;margin-top:6px}
+.bc-errorbar__act{height:32px;padding:0 10px;border:0;border-radius:8px;background:none;font-size:13px;font-weight:600;color:var(--bc-danger-tx);cursor:pointer}
+.bc-errorbar__act:active{background:var(--bc-danger-bd)}
+.bc-errorbar.is-warn{border-color:var(--bc-warn-bd);background:var(--bc-warn-bg)}
+.bc-errorbar.is-warn .bc-errorbar__ic,.bc-errorbar.is-warn .bc-errorbar__t,.bc-errorbar.is-warn .bc-errorbar__act{color:var(--bc-warn-tx)}
+.bc-errorbar.is-info{border-color:var(--bc-info-bd);background:var(--bc-info-bg)}
+.bc-errorbar.is-info .bc-errorbar__ic,.bc-errorbar.is-info .bc-errorbar__t,.bc-errorbar.is-info .bc-errorbar__act{color:var(--bc-info-tx)}
+
+/* --- 4.10 Floating ball --- */
+.bc-ball{position:absolute;right:6px;top:40%;z-index:var(--bc-z-ball);display:grid;place-items:center;width:56px;height:56px;padding:0;border:1px solid var(--bc-ov-border-strong);border-radius:var(--bc-r-ball);background:var(--bc-ball-bg);color:var(--bc-ov-text-1);box-shadow:var(--bc-shadow-ball);opacity:.6;cursor:pointer;transition:opacity var(--bc-dur-2) var(--bc-ease),box-shadow var(--bc-dur-2) var(--bc-ease),color var(--bc-dur-2) var(--bc-ease)}
+.bc-ball[data-state="loading"]{opacity:.8}
+.bc-ball[data-state="casting"]{opacity:.92;color:var(--bc-accent);box-shadow:0 0 0 1.5px var(--bc-accent),var(--bc-shadow-ball)}
+.bc-ball[data-state="error"]{opacity:.8;color:var(--bc-ov-text-1)}
+.bc-ball__badge{position:absolute;top:-2px;right:-2px;display:grid;place-items:center}
+.bc-ball__badge.is-cast{width:10px;height:10px;border-radius:50%;background:var(--bc-accent);box-shadow:0 0 0 2px var(--bc-ov-s0)}
+.bc-ball__badge.is-err{width:16px;height:16px;border-radius:50%;background:var(--bc-warning);color:var(--bc-warn-on);font-size:10px;font-weight:700;line-height:1}
+.bc-ball__spin{animation:bcSpin .9s linear infinite}
+
+/* --- 4.11 Mini bar --- */
+.bc-mini{position:absolute;left:12px;right:12px;bottom:12px;z-index:var(--bc-z-mini);display:flex;align-items:center;gap:10px;height:44px;padding:0 8px 0 12px;border:1px solid var(--bc-ov-border-strong);border-radius:22px;background:var(--bc-mini-bg);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);box-shadow:var(--bc-shadow-ball);cursor:pointer}
+.bc-mini__dev{display:flex;align-items:center;gap:6px;max-width:96px;font-size:11px;color:var(--bc-ov-text-2);white-space:nowrap;overflow:hidden}
+.bc-mini__dev span{overflow:hidden;text-overflow:ellipsis}
+.bc-mini__track{position:relative;flex:1;height:2px;border-radius:1px;background:var(--bc-ov-track)}
+.bc-mini__fill{position:absolute;left:0;top:0;bottom:0;border-radius:1px;background:var(--bc-accent)}
+.bc-mini__time{font-size:var(--bc-fs-time-sm);font-weight:500;color:var(--bc-ov-text-1);white-space:nowrap}
+.bc-mini__btn{flex:none;display:grid;place-items:center;width:32px;height:32px;padding:0;border:0;border-radius:8px;background:none;color:var(--bc-ov-text-1);cursor:pointer}
+.bc-mini__btn:active{background:rgba(255,255,255,.08)}
+
+/* --- 4.12 Notification --- */
+.shade{position:absolute;inset:0;z-index:var(--bc-z-notif);overflow:hidden}
+.shade-bg{position:absolute;inset:0;background:var(--bc-shade-bg);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+.shade-in{position:relative;padding:0 16px 16px}
+.shade-top{padding:10px 4px 14px}
+.shade-time{font-size:26px;font-weight:600;line-height:1.1;color:var(--bc-ov-text-1)}
+.shade-date{margin-top:2px;font-size:12px;color:var(--bc-ov-text-2)}
+.shade-tiles{display:flex;gap:10px;margin-top:14px}
+.shade-tile{flex:1;display:grid;place-items:center;height:52px;border:1px solid var(--bc-ov-border);border-radius:14px;background:rgba(255,255,255,.06);color:var(--bc-ov-text-2)}
+.bc-notif{padding:12px 14px;border:1px solid var(--bc-ov-border);border-radius:16px;background:var(--bc-ov-s2)}
+.bc-notif__top{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--bc-ov-text-2)}
+.bc-notif__top .bc-notif__ic{color:var(--bc-accent)}
+.bc-notif__now{margin-left:auto;font-size:11px;color:var(--bc-ov-text-3)}
+.bc-notif__title{margin-top:8px;font-size:14px;font-weight:500;line-height:1.4;color:var(--bc-ov-text-1);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bc-notif__prog{display:flex;align-items:center;gap:10px;margin-top:10px}
+.bc-notif__track{position:relative;flex:1;height:2px;border-radius:1px;background:var(--bc-ov-track)}
+.bc-notif__fill{position:absolute;left:0;top:0;bottom:0;border-radius:1px;background:var(--bc-accent)}
+.bc-notif__time{font-size:var(--bc-fs-time-sm);font-weight:500;color:var(--bc-ov-text-2);white-space:nowrap}
+.bc-notif__acts{display:flex;align-items:center;gap:6px;margin-top:8px}
+.bc-notif__acts .bc-iconbtn{width:40px;height:40px;color:var(--bc-ov-text-1)}
+.bc-notif__acts .is-stop{color:var(--bc-danger)}
+.bc-notif__exp{display:flex;align-items:center;gap:10px;margin-top:8px;padding-top:10px;border-top:1px solid var(--bc-ov-border);font-size:11px;color:var(--bc-ov-text-2)}
+.bc-notif__exp .bc-slider{height:32px}
+
+/* --- 4.13 Misc app pieces --- */
+.bc-video-cover{position:relative;flex:none;width:74px;height:50px;border-radius:8px;background:var(--bc-mk-3);overflow:hidden}
+.bc-video-cover::after{content:"";position:absolute;left:50%;top:50%;width:0;height:0;margin:-6px 0 0 -4px;border-left:11px solid var(--bc-ov-text-3);border-top:6px solid transparent;border-bottom:6px solid transparent;opacity:.8}
+.bc-check{display:flex;align-items:center;gap:10px;width:100%;padding:10px 2px;border:0;background:none;text-align:left;cursor:pointer;font-size:13px;color:var(--bc-text-2)}
+.bc-check__box{flex:none;display:grid;place-items:center;width:20px;height:20px;border-radius:6px;box-shadow:inset 0 0 0 1.5px var(--bc-border-strong);color:transparent}
+.bc-check[aria-pressed="true"] .bc-check__box{background:var(--bc-accent-fill);box-shadow:none;color:var(--bc-on-accent)}
+.bc-radio-row{display:flex;align-items:center;gap:10px}
+.bc-input{display:flex;align-items:center;gap:10px;height:48px;padding:0 14px;border:1px solid var(--bc-border-strong);border-radius:10px;background:var(--bc-field-bg);font-size:14px;color:var(--bc-text-1)}
+.bc-input span{color:var(--bc-text-3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bc-note{display:flex;gap:8px;padding:10px 12px;border:1px solid var(--bc-info-bd);border-radius:12px;background:var(--bc-info-bg);font-size:12.5px;line-height:1.5;color:var(--bc-text-2)}
+.bc-note svg{flex:none;margin-top:1px;color:var(--bc-info-tx)}
+.bc-spinner{width:14px;height:14px;border-radius:50%;border:1.6px solid var(--bc-ov-track);border-top-color:var(--bc-accent);animation:bcSpin .8s linear infinite;flex:none}
+
+/* --- 4.14 页面骨架 --- */
+.pg-wrap{position:absolute;inset:0;display:flex;flex-direction:column;padding-top:28px}
+.pg-scroll{flex:1;min-height:0;overflow-y:auto;padding:0 16px 16px}
+.pg-head{flex:none;display:flex;align-items:center;gap:10px;padding:10px 16px 12px}
+.pg-head .pg-h-t{flex:1;min-width:0}
+.pg-h1{font-size:22px;font-weight:600;line-height:1.3}
+.pg-h2{font-size:18px;font-weight:600;line-height:1.35}
+.pg-sub{margin-top:4px;font-size:13px;line-height:1.45;color:var(--bc-text-2)}
+.pg-lead{font-size:15px;line-height:1.75;color:var(--bc-text-1)}
+.pg-sec{display:flex;align-items:center;justify-content:space-between;margin:18px 2px 8px;font-size:12px;font-weight:500;letter-spacing:.02em;color:var(--bc-text-3)}
+.pg-foot{flex:none;padding:12px 16px 16px;border-top:1px solid var(--bc-border);background:var(--bc-bg)}
+.skel{height:10px;border-radius:5px;background:var(--bc-bg-deep);animation:bcSk 1.4s ease-in-out infinite}
+@keyframes bcSk{0%,100%{opacity:1}50%{opacity:.45}}
+@keyframes bcSpin{to{transform:rotate(360deg)}}
+@keyframes bcPulse{0%,100%{opacity:.45}50%{opacity:1}}
+@keyframes bcFlash{0%{opacity:.55}100%{opacity:1}}
+@keyframes sheetIn{from{transform:translateY(12px);opacity:0}to{transform:translateY(0);opacity:1}}
+@keyframes toastIn{from{transform:translate(-50%,8px);opacity:0}to{transform:translate(-50%,0);opacity:1}}
+
+/* ==================================================================
+   5. 页面 / 面板专用样式（P5 / P6 / P7 / 页面）
+   ================================================================== */
+/* --- 工具类 --- */
+.f{display:flex}.ac{align-items:center}.jb{justify-content:space-between}
+.f1{flex:1}.minw0{min-width:0}.tc{text-align:center}
+.g4{gap:4px}.g8{gap:8px}.g10{gap:10px}.g12{gap:12px}.g16{gap:16px}
+.mt4{margin-top:4px}.mt8{margin-top:8px}.mt12{margin-top:12px}.mt16{margin-top:16px}.mt24{margin-top:24px}
+.t12{font-size:12px}.t13{font-size:13px}.t15{font-size:15px}.t16{font-size:16px}.t18{font-size:18px}
+.b6{font-weight:600}.c2{color:var(--bc-text-2)}.c3{color:var(--bc-text-3)}
+
+/* --- P7 控制面板 --- */
+.p7-head{display:flex;align-items:center;gap:7px;height:44px}
+.p7-hic{display:grid;place-items:center;flex:none;width:22px;height:22px;color:var(--bc-accent)}
+.p7-hic.is-pause{color:var(--bc-ov-text-2)}
+.p7-hic.is-bad{color:var(--bc-danger)}
+.p7-hstate{font-size:15px;font-weight:600;color:var(--bc-ov-text-1);white-space:nowrap}
+.p7-hdev{font-size:15px;color:var(--bc-ov-text-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.p7-head-r{display:flex;align-items:center;gap:0;margin-left:auto;flex:none}
+.p7-head-r .bc-iconbtn{width:36px;height:36px}
+.p7-title{margin-top:2px;height:22px;font-size:15px;font-weight:600;line-height:22px;color:var(--bc-ov-text-1);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.p7-sub{margin-bottom:4px;font-size:12px;line-height:1.4;color:var(--bc-ov-text-3)}
+.p7-ctrl{display:flex;align-items:center;justify-content:center;gap:26px;height:72px}
+.bc-skipbtn{display:grid;place-items:center;flex:none;width:56px;height:56px;padding:0;border:0;border-radius:50%;background:rgba(255,255,255,.06);color:var(--bc-ov-text-1);cursor:pointer;transition:background var(--bc-dur-1) var(--bc-ease)}
+.bc-skipbtn:active{background:var(--bc-ov-s3)}
+.bc-skipbtn:disabled{background:rgba(255,255,255,.03);color:var(--bc-ov-text-dis);cursor:not-allowed}
+.bc-playbtn{display:grid;place-items:center;flex:none;width:72px;height:72px;padding:0;border:0;border-radius:50%;background:var(--bc-accent);color:var(--bc-accent-on);cursor:pointer;transition:transform var(--bc-dur-1) var(--bc-ease),background var(--bc-dur-1) var(--bc-ease)}
+.bc-playbtn:active{transform:scale(.97);background:var(--bc-accent-press)}
+.bc-playbtn.is-opt{opacity:.55;pointer-events:none}
+.bc-skipbtn.is-opt{opacity:.4;pointer-events:none}
+.bc-playbtn:disabled{background:var(--bc-pill-bg);color:var(--bc-text-dis);cursor:not-allowed}
+.p7-vol{display:flex;align-items:center;gap:8px;height:44px}
+.p7-vol.is-off .bc-iconbtn,.p7-vol.is-off .p7-mute{color:var(--bc-ov-text-dis);cursor:not-allowed}
+.p7-volv{flex:none;min-width:42px;text-align:right;font-size:13px;color:var(--bc-ov-text-2)}
+.p7-mute{flex:none;height:32px;padding:0 8px;border:0;border-radius:8px;background:none;font-size:13px;color:var(--bc-ov-text-2);cursor:pointer}
+.p7-mute:active{background:rgba(255,255,255,.06)}
+.p7-seg{display:flex;gap:8px;margin-top:8px}
+.p7-seg .bc-btn{flex:1;height:44px;padding:0;font-size:13px}
+.p7-stop{margin-top:10px}
+.p7-stop .bc-btn{height:56px}
+.bc-sheet.is-dim{filter:saturate(.22)}
+.bc-sheet.is-dim .bc-progress__fill,.bc-sheet.is-dim .bc-playbtn{filter:none}
+
+/* --- P5 投屏面板 --- */
+.bc-sheet.is-p5 .bc-radio{min-height:44px;padding:4px 2px}
+.bc-sheet.is-p5 .bc-hr{margin:8px 0}
+.bc-sheet.is-p5 .p5-sec{margin:10px 0 2px}
+.bc-sheet.is-p5 .bc-sheet__head{height:40px}
+.bc-sheet.is-p5{padding-bottom:12px}
+.bc-sheet.is-p5 .p5-links{margin-top:8px}
+.bc-sheet.is-p5 .p5-foot{margin-top:2px}
+.bc-sheet.is-p5 .p5-foot button{padding:6px}
+.bc-sheet.is-p5 .bc-note{padding:8px 10px;margin-top:6px}
+.bc-sheet.is-p5 .p5-m{margin-top:2px}
+.p5-id{display:flex;gap:12px}
+.p5-id-t{flex:1;min-width:0}
+.p5-t{font-size:15px;font-weight:600;line-height:1.4;text-wrap:balance;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.p5-m{margin-top:4px;font-size:12px;color:var(--bc-ov-text-3)}
+.p5-p{display:inline-flex;align-items:center;gap:6px;height:28px;margin-top:8px;padding:0 10px;border:1px solid var(--bc-border-strong);border-radius:8px;background:var(--bc-ov-s2);font-size:12px;color:var(--bc-ov-text-1);cursor:pointer}
+.p5-sec{margin:12px 0 2px;font-size:12px;font-weight:500;letter-spacing:.02em;color:var(--bc-ov-text-3)}
+.p5-links{display:flex;gap:8px;margin-top:10px}
+.p5-foot{margin-top:8px;text-align:center}
+.p5-foot button{padding:8px;border:0;background:none;font-size:13px;color:var(--bc-ov-text-2);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+
+/* --- P6 进度浮层 --- */
+.p6-steps{padding:2px 0 4px}
+.p6-step{display:flex;align-items:center;gap:10px;min-height:38px;font-size:14px;color:var(--bc-ov-text-3)}
+.p6-step.is-done{color:var(--bc-ov-text-2)}
+.p6-step.is-now{color:var(--bc-ov-text-1);font-weight:600}
+.p6-ic{display:grid;place-items:center;flex:none;width:20px;height:20px}
+.p6-dot{display:block;width:8px;height:8px;border-radius:50%;background:var(--bc-ov-track-off)}
+.p6-bar{height:4px;margin:8px 0;border-radius:2px;background:var(--bc-ov-track)}
+.p6-bar i{display:block;height:100%;border-radius:2px;background:var(--bc-accent);transition:width var(--bc-dur-3) var(--bc-ease)}
+.p6-eta{display:flex;justify-content:space-between;font-size:12px;color:var(--bc-ov-text-3)}
+
+/* --- 页面零件 --- */
+.splash{align-items:center;justify-content:center;padding:28px 32px 48px;text-align:center}
+.splash-mark{display:grid;place-items:center;width:72px;height:72px;border-radius:36px;background:var(--bc-bg-deep);color:var(--bc-accent-text)}
+.splash-name{margin-top:18px;font-size:28px;font-weight:700;line-height:1.25}
+.splash-sub{margin-top:8px;font-size:13px;line-height:1.6;color:var(--bc-text-2)}
+.splash-foot{margin-top:36px;font-size:12px;color:var(--bc-text-3)}
+.perm-row{display:flex;align-items:center;gap:10px;padding:12px 14px}
+.perm-row+.perm-row{box-shadow:inset 0 1px 0 var(--bc-border)}
+.perm-t{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 6px;font-size:15px;line-height:1.35}
+.perm-req{flex:none;white-space:nowrap;font-size:12px;line-height:1.35;color:var(--bc-text-3)}
+.perm-s{margin-top:2px;font-size:12.5px;line-height:1.45;color:var(--bc-text-2)}
+.avatar{display:grid;place-items:center;flex:none;width:44px;height:44px;border-radius:50%;background:var(--bc-bg-deep);color:var(--bc-text-2);font-size:15px;font-weight:600}
+.qr-card{display:flex;flex-direction:column;align-items:center;padding:20px 16px}
+.qr-box{position:relative;display:grid;place-items:center;width:196px;height:196px;border-radius:12px;background:var(--bc-card)}
+.qr-mask{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;border-radius:12px;background:rgba(14,21,20,.72);color:var(--bc-ov-text-1);text-align:center;padding:16px}
+.qr-hint{margin-top:14px;font-size:13px;color:var(--bc-text-2)}
+.log{margin:0;padding:12px;border-radius:10px;background:var(--bc-bg-deep);font-family:var(--bc-font-num);font-size:11.5px;line-height:1.75;color:var(--bc-text-2);white-space:pre-wrap;word-break:break-all}
+.empty{display:flex;flex-direction:column;align-items:center;padding:56px 24px;text-align:center}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.stat{padding:14px}
+.stat-n{margin:6px 0 4px;font-size:28px;font-weight:700;line-height:1.1;color:var(--bc-text-1)}
+.chart{display:flex;align-items:flex-end;gap:10px;height:110px}
+.chart span{flex:1;border-radius:4px 4px 0 0;background:var(--bc-bg-deep);border:1px solid var(--bc-border)}
+
+/* --- 组件墙静态化 --- */
+.bc-toast.is-static{position:static;transform:none;pointer-events:auto}
+.bc-ball.is-static{position:static;right:auto;top:auto;opacity:.92}
+.bc-sheet.is-static{position:relative;max-height:none;border-radius:16px}
+.bc-sheet.is-stop,.bc-sheet.is-modal{z-index:320}
+.bc-mini.is-static{position:relative;left:auto;right:auto;bottom:auto}
+
+/* --- 4.15 悬浮球专题（常驻 / 长按菜单 / 拖拽吸附 / 隐藏恢复） --- */
+.bc-ball.on-light{border-color:rgba(14,21,20,.32);box-shadow:0 4px 16px rgba(0,0,0,.26),0 0 0 1px rgba(14,21,20,.14)}
+.bc-ball.is-press{opacity:.9;box-shadow:0 0 0 9px rgba(45,212,191,.16),0 0 0 1.5px var(--bc-accent),var(--bc-shadow-ball)}
+.bc-ball.is-drag{opacity:.85;box-shadow:0 8px 26px rgba(0,0,0,.5),0 0 0 1.5px rgba(255,255,255,.26)}
+.bc-menu{position:absolute;z-index:var(--bc-z-menu);min-width:200px;padding:6px;border:1px solid var(--bc-ov-border-strong);border-radius:12px;background:var(--bc-ov-s2);box-shadow:var(--bc-shadow-menu)}
+.bc-menu__i{display:flex;align-items:center;gap:10px;width:100%;height:44px;padding:0 10px;border:0;border-radius:8px;background:none;font-family:var(--bc-font-sans);font-size:14px;color:var(--bc-ov-text-1);text-align:left;cursor:pointer}
+.bc-menu__i:hover{background:var(--bc-ov-s3)}
+.bc-menu__i svg{color:var(--bc-ov-text-2)}
+.bc-menu__i.is-off,.bc-menu__i.is-off svg{color:var(--bc-ov-text-dis);cursor:not-allowed}
+.appicon{flex:none;display:grid;place-items:center;width:20px;height:20px;border-radius:6px;background:var(--bc-ov-s0);color:var(--bc-accent);box-shadow:inset 0 0 0 1px var(--bc-ov-border)}
+/* 中性灰阶占位底图：手机桌面 / 其他 App 文章页（不含任何品牌视觉） */
+.desk{position:absolute;inset:0;overflow:hidden;background:linear-gradient(168deg,#3A3A3A 0%,#262626 54%,#181818 100%)}
+.desk::after{content:"";position:absolute;left:-18%;top:-8%;width:88%;height:56%;border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.055),transparent 68%)}
+.desk-grid{position:absolute;left:26px;right:26px;top:82px;display:grid;grid-template-columns:repeat(4,1fr);gap:22px 12px}
+.desk-app{display:flex;flex-direction:column;align-items:center;gap:8px}
+.desk-app i{display:block;width:54px;height:54px;border-radius:16px;background:#343434;box-shadow:inset 0 0 0 1px rgba(255,255,255,.06)}
+.desk-app b{display:block;width:38px;height:7px;border-radius:4px;background:#2E2E2E}
+.desk-dock{position:absolute;left:24px;right:24px;bottom:24px;display:flex;align-items:center;justify-content:space-around;height:76px;border-radius:26px;background:rgba(255,255,255,.05);box-shadow:inset 0 0 0 1px rgba(255,255,255,.06)}
+.desk-dock i{display:block;width:48px;height:48px;border-radius:15px;background:#343434}
+.art{position:absolute;inset:0;background:var(--bc-pg-bg)}
+.art-top{display:flex;align-items:center;gap:10px;height:48px;margin-top:28px;padding:0 14px;color:var(--bc-pg-text-3)}
+.art-ic{flex:none;display:grid;place-items:center}
+.art-ttl{flex:1;height:10px;border-radius:5px;background:var(--bc-pg-border-strong)}
+.art-body{padding:14px 18px 0}
+.art-h1{display:block;width:88%;height:20px;border-radius:6px;background:var(--bc-pg-border-strong)}
+.art-h2{display:block;width:56%;height:20px;border-radius:6px;background:var(--bc-pg-border-strong);margin-top:10px}
+.art-meta{display:flex;align-items:center;gap:8px;margin:16px 0 14px}
+.art-av{display:block;width:26px;height:26px;border-radius:50%;background:var(--bc-pg-sunken);box-shadow:inset 0 0 0 1px var(--bc-pg-border)}
+.art-m{display:block;width:56px;height:8px;border-radius:4px;background:var(--bc-pg-border)}
+.art-img{height:148px;border-radius:12px;background:var(--bc-pg-sunken);box-shadow:inset 0 0 0 1px var(--bc-pg-border)}
+.art-lines{display:flex;flex-direction:column;gap:12px;margin-top:18px}
+.art-l{display:block;height:9px;border-radius:5px;background:var(--bc-pg-border-strong);opacity:.82}
+.art-bar{position:absolute;left:0;right:0;bottom:0;height:56px;display:flex;align-items:center;justify-content:space-around;border-top:1px solid var(--bc-pg-border);background:var(--bc-pg-card);color:var(--bc-pg-text-3)}
+/* 拖拽吸附标注 */
+.snap-l,.snap-r{position:absolute;top:0;bottom:0;z-index:190;width:0;border-left:1.5px dashed rgba(45,212,191,.55)}
+.snap-l{left:8px}.snap-r{right:8px}
+.safeband{position:absolute;left:0;right:0;z-index:180;display:flex;align-items:center;justify-content:center;gap:6px;font-family:var(--bc-font-num);font-size:10px;color:var(--bc-ov-text-1);background:repeating-linear-gradient(135deg,rgba(255,255,255,.13) 0 5px,rgba(255,255,255,0) 5px 11px);box-shadow:inset 0 0 0 1px rgba(255,255,255,.16)}
+.safeband.is-top{top:0;height:28px;background:repeating-linear-gradient(135deg,rgba(255,255,255,.09) 0 5px,rgba(255,255,255,0) 5px 11px)}
+.safeband.is-bottom{bottom:0;height:56px}
+.safeband__lbl{display:inline-flex;align-items:center;gap:6px;padding:4px 9px;border-radius:7px;background:rgba(13,18,19,.86);box-shadow:inset 0 0 0 1px rgba(255,255,255,.14);line-height:1.2}
+.safetag{position:absolute;right:12px;z-index:181;padding:2px 6px;border-radius:4px;background:rgba(13,18,19,.86);font-family:var(--bc-font-num);font-size:10px;color:var(--bc-ov-text-2)}
+/* 二维码：生成中 / 过期 / 成功 */
+.qr-skel{position:relative;width:176px;height:176px;border-radius:8px;background:var(--bc-pg-sunken);animation:bcSk 1.4s ease-in-out infinite}
+.qr-skel i{position:absolute;display:block;background:var(--bc-pg-border-strong);border-radius:4px}
+.qr-skel .f{width:44px;height:44px}
+.qr-skel .a{left:0;top:0}.qr-skel .b{right:0;top:0}.qr-skel .c{left:0;bottom:0}
+.qr-skel .bar{left:60px;right:0;top:66px;height:44px}
+.ok-ring{display:grid;place-items:center;width:68px;height:68px;border-radius:50%;background:var(--bc-accent-ink-soft);color:var(--bc-accent-ink)}
+/* 画板分组导航 / 分组说明 / 脚本屏号 */
+.gnav{position:sticky;top:var(--ch-h,58px);z-index:800;display:flex;flex-wrap:wrap;gap:6px;padding:10px 0;margin-bottom:2px;background:var(--bc-pg-bg);border-bottom:1px solid var(--bc-pg-border)}
+.gchip{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 10px;border:1px solid var(--bc-pg-border);border-radius:999px;background:var(--bc-pg-card);font-size:12px;color:var(--bc-pg-text-2);cursor:pointer;white-space:nowrap}
+.gchip:hover{background:var(--bc-pg-sunken)}
+.gchip em{font-style:normal;font-family:var(--bc-font-num);font-size:10.5px;color:var(--bc-pg-text-3)}
+.gchip[aria-pressed="true"]{background:var(--bc-accent-ink-soft);border-color:rgba(15,118,110,.30);color:var(--bc-accent-ink);font-weight:600}
+.gchip[aria-pressed="true"] em{color:var(--bc-accent-ink)}
+.grp-d{margin-left:auto;font-style:normal;font-size:11px;font-weight:400;color:var(--bc-pg-text-3)}
+.step-scr{display:inline-block;margin-right:5px;padding:0 4px;border-radius:3px;background:var(--bc-accent-ink-soft);color:var(--bc-accent-ink);font-family:var(--bc-font-num);font-size:9.5px;line-height:14px;font-weight:500}
+.panel-hint{display:none;font-style:normal;font-family:var(--bc-font-sans);font-size:10.5px;color:var(--bc-pg-text-3)}
+/* 设计规范 · 悬浮球规格 */
+.ballspec{display:grid;grid-template-columns:minmax(300px,356px) minmax(0,1fr);gap:16px;align-items:start}
+.bs-canvas{position:relative;height:250px;border-radius:14px;background:var(--bc-ov-s0);border:1px solid var(--bc-ov-border);overflow:hidden}
+.bs-ball{position:absolute;right:8px;top:34px;display:grid;place-items:center;width:168px;height:168px;border-radius:50%;border:3px solid rgba(255,255,255,.14);background:var(--bc-ball-bg);color:var(--bc-ov-text-1);box-shadow:0 14px 44px rgba(0,0,0,.5),0 0 0 3px rgba(255,255,255,.05);opacity:.6}
+.bs-edge{position:absolute;top:0;bottom:0;right:0;width:1px;background:repeating-linear-gradient(180deg,rgba(255,255,255,.30) 0 4px,transparent 4px 8px)}
+.bs-gap{position:absolute;top:34px;bottom:48px;right:0;width:8px;border-left:1px dashed rgba(45,212,191,.6);background:rgba(45,212,191,.12)}
+.bs-dim{position:absolute;left:calc(100% - 176px);top:214px;width:168px;height:1px;background:rgba(255,255,255,.30)}
+.bs-dim::before,.bs-dim::after{content:"";position:absolute;top:-5px;width:1px;height:11px;background:rgba(255,255,255,.42)}
+.bs-dim::before{left:0}.bs-dim::after{right:0}
+.bs-dim span{position:absolute;left:50%;top:6px;transform:translateX(-50%);font-family:var(--bc-font-num);font-size:11px;color:var(--bc-ov-text-2);white-space:nowrap}
+.bs-op{position:absolute;left:14px;top:34px;display:grid;gap:7px;font-size:10.5px;line-height:1.4;color:var(--bc-ov-text-2)}
+.bs-op b{font-family:var(--bc-font-num);font-weight:500;color:var(--bc-ov-text-1)}
+.bs-op em{font-style:normal;color:var(--bc-ov-text-3)}
+.bs-pos{position:absolute;left:14px;top:168px;font-size:10.5px;color:var(--bc-ov-text-3)}
+.bs-tag{position:absolute;font-family:var(--bc-font-num);font-size:10px;color:var(--bc-accent)}
+.bs-facts{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.bs-fact{display:inline-flex;align-items:center;gap:5px;padding:3px 8px;border:1px solid var(--bc-pg-border);border-radius:6px;background:var(--bc-pg-card);font-size:11px;color:var(--bc-pg-text-2)}
+.bs-fact b{font-family:var(--bc-font-num);font-weight:500;color:var(--bc-pg-text-1)}
+.bs-notes{display:grid;gap:10px}
+.bs-card{padding:13px 14px;border:1px solid var(--bc-pg-border);border-radius:12px;background:var(--bc-pg-card);box-shadow:var(--bc-shadow-card)}
+.bs-card h4{font-size:13px;font-weight:600;line-height:1.4}
+.bs-card p{margin-top:4px;font-size:12.5px;line-height:1.6;color:var(--bc-pg-text-2)}
+.bs-cmp{display:flex;gap:10px;padding:7px 0;font-size:12.5px;line-height:1.55;color:var(--bc-pg-text-2)}
+.bs-cmp+.bs-cmp{border-top:1px solid var(--bc-pg-border)}
+.bs-cmp .k{flex:none;width:116px;font-family:var(--bc-font-num);font-size:11px;line-height:1.7;color:var(--bc-accent-ink)}
+@media (max-width:780px){
+  .ballspec{grid-template-columns:1fr}
+}
+
+/* ==================================================================
+   6. RESPONSIVE
+   ================================================================== */
+@media (max-width:1100px){
+  .t1{grid-template-columns:1fr;max-width:720px;overflow-x:hidden}
+  .t1>.col:nth-child(1){order:3}
+  .stage{order:1}
+  .t1>.col:nth-child(3){order:2}
+  .script{max-height:320px}
+  .panel-hint{display:inline}
+  .ch-meta{display:none}
+}
+@media (max-width:640px){
+  .ch-top{height:auto;flex-wrap:wrap;padding:8px 14px;gap:8px}
+  .ch-tabs{margin:0;width:100%}
+  .t1,.t2,.t3{padding-left:12px;padding-right:12px}
+  .dev{transform-origin:top center}
+}
+@media (max-width:480px){
+  .dev{transform-origin:top center}
+  .ballspec{grid-template-columns:1fr}
+}
+@media (prefers-reduced-motion:reduce){
+  *{animation-duration:.001ms !important;animation-iteration-count:1 !important;transition-duration:.001ms !important}
+}
+</style>
+</head>
+<body>
+
+<header class="ch-top">
+  <div class="ch-brand">
+    <span class="ch-mark" aria-hidden="true">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5.5A2.5 2.5 0 0 1 5.5 3h13A2.5 2.5 0 0 1 21 5.5v13a2.5 2.5 0 0 1-2.5 2.5H13"/><path d="M3 12a9 9 0 0 1 9 9"/><path d="M3 16a5 5 0 0 1 5 5"/><circle cx="4" cy="20" r="1" fill="currentColor" stroke="none"/></svg>
+    </span>
+    <div>
+      <div class="ch-name">BiliCast Overlay · 投屏悬浮球</div>
+      <div class="ch-sub">App 设计稿 v1.1</div>
+    </div>
+  </div>
+  <div class="ch-tabs" role="tablist" aria-label="设计稿视图">
+    <button class="ch-tab" role="tab" aria-selected="true" data-tab="1">交互原型</button>
+    <button class="ch-tab" role="tab" aria-selected="false" data-tab="2">全部画板</button>
+    <button class="ch-tab" role="tab" aria-selected="false" data-tab="3">设计规范</button>
+  </div>
+  <div class="ch-meta">Android · 412×915dp · PRD v1.1</div>
+</header>
+
+<main>
+  <!-- ============ TAB 1 交互原型 ============ -->
+  <section class="t1" id="tab-1" role="tabpanel">
+    <aside class="col">
+      <div class="panel">
+        <div class="panel-h">演示脚本 <span><span id="stepCount"></span><em class="panel-hint"> · 点步骤可跳转</em></span></div>
+        <div class="script" id="scriptList"></div>
+      </div>
+    </aside>
+    <div class="col stage">
+      <div class="dev">
+        <div class="dev-punch" aria-hidden="true"></div>
+        <div class="dev-screen" id="live"></div>
+      </div>
+      <p class="hint">点击屏幕内的热区推进；也可用右侧控制台触发分支</p>
+    </div>
+    <aside class="col">
+      <div class="panel">
+        <div class="panel-h">演示控制台 <span>demo chrome</span></div>
+        <div class="console" id="console"></div>
+      </div>
+    </aside>
+  </section>
+
+  <!-- ============ TAB 2 全部画板 ============ -->
+  <section class="t2" id="tab-2" role="tabpanel" hidden>
+    <nav class="gnav" id="gnav" aria-label="画板分组筛选"></nav>
+    <div id="gallery"></div>
+  </section>
+
+  <!-- ============ TAB 3 设计规范 ============ -->
+  <section class="t3" id="tab-3" role="tabpanel" hidden>
+    <h2 class="sp-h">设计决策 <em>4 条</em></h2>
+    <div class="dcards">
+      <div class="dcard"><span class="dcard-n">01</span><h3>双表面</h3><p>覆盖层深色、配置页浅色。唯一判定标准：是否与视频画面共存。深色面板在暗客厅不发光，浅色页底 #F3F5F5 不铺纯白。</p></div>
+      <div class="dcard"><span class="dcard-n">02</span><h3>青绿主色，粉只做徽标</h3><p>深色表面用 #2DD4BF，浅色表面用 #0F766E。B 站粉只出现在来源徽标与大会员徽标，不进任何可点击控件与进度。</p></div>
+      <div class="dcard"><span class="dcard-n">03</span><h3>诚实置灰</h3><p>置灰必带原因，失败必带原因 + 动作，失败不走 Toast。进度条不支持拖动时就不假装可拖，直接置灰并说明。</p></div>
+      <div class="dcard"><span class="dcard-n">04</span><h3>进度条是主角</h3><p>7 种状态：normal / dragging / seeking / success / rollback / locked / offline。松手才提交，失败必回滚到电视实际进度。</p></div>
+    </div>
+
+    <h2 class="sp-h">色彩 <em>双表面 + 语义色</em></h2>
+    <p class="wlabel">覆盖层 .ov（深色，强制不跟随系统）</p>
+    <div class="pal" id="palOv"></div>
+    <p class="wlabel" style="margin-top:16px">全屏页 .pg（浅色）</p>
+    <div class="pal" id="palPg"></div>
+    <p class="wlabel" style="margin-top:16px">语义色</p>
+    <div class="pal" id="palSem"></div>
+
+    <h2 class="sp-h">字体 <em>系统字体栈，零网络字体</em></h2>
+    <div id="typeScale"></div>
+
+    <h2 class="sp-h">组件墙</h2>
+    <p class="wlabel">按钮 5 变体 · 深色表面 .ov</p>
+    <div class="wall-ov wall" id="wallBtnOv"></div>
+    <p class="wlabel" style="margin-top:14px">按钮 5 变体 · 浅色表面 .pg（主按钮 #0F766E + 白字）</p>
+    <div class="wall-pg wall" id="wallBtnPg"></div>
+    <p class="wlabel" style="margin-top:14px">状态胶囊 · Toast · 错误条 · 底部面板 / 开关 / 音量滑杆</p>
+    <div class="wall-ov" id="wallMisc"></div>
+    <p class="wlabel" style="margin-top:14px">悬浮球规格（3 倍放大 · 56dp）</p>
+    <div id="ballSpec"></div>
+    <p class="wlabel" style="margin-top:14px">悬浮球四态（同一行）</p>
+    <div class="wall-ov wall" id="wallBall"></div>
+    <p class="wlabel" style="margin-top:14px">进度条 7 态（同一行）</p>
+    <div class="wall-hscroll" id="wallProg"></div>
+
+    <h2 class="sp-h">间距 / 圆角 / 动效 / 图标</h2>
+    <div class="wall">
+      <div style="min-width:340px">
+        <p class="wlabel">4/8 栅格</p>
+        <div class="ruler" id="ruler"></div>
+      </div>
+      <div style="min-width:340px">
+        <p class="wlabel">圆角阶梯</p>
+        <div class="radii" id="radii"></div>
+      </div>
+      <div style="min-width:300px">
+        <p class="wlabel">动效时长</p>
+        <div id="durList" style="font-size:12.5px;line-height:1.9;color:var(--bc-pg-text-2)"></div>
+      </div>
+    </div>
+    <p class="wlabel" style="margin-top:16px">线性图标清单（内联 SVG，stroke 1.75，24×24）</p>
+    <div class="iclist" id="icList"></div>
+  </section>
+</main>
+
+<script>
+/* ==================================================================
+   6. TOKENS (JS 侧) · ICONS · UTIL
+   ================================================================== */
+const IC = {
+  cast:'<path d="M3 7V5.5A2.5 2.5 0 0 1 5.5 3h13A2.5 2.5 0 0 1 21 5.5v13a2.5 2.5 0 0 1-2.5 2.5H13"/><path d="M3 12a9 9 0 0 1 9 9"/><path d="M3 16a5 5 0 0 1 5 5"/><circle cx="4" cy="20" r="1" fill="currentColor" stroke="none"/>',
+  close:'<path d="M6 6l12 12M18 6L6 18"/>',
+  chevR:'<path d="M9 6l6 6-6 6"/>',
+  chevL:'<path d="M15 6l-6 6 6 6"/>',
+  chevD:'<path d="M6 9l6 6 6-6"/>',
+  check:'<path d="M5 13l4 4L19 7"/>',
+  info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><circle cx="12" cy="7.4" r="1" fill="currentColor" stroke="none"/>',
+  warn:'<path d="M12 4.2l8.6 15.3H3.4z"/><path d="M12 10v4"/><circle cx="12" cy="16.9" r=".9" fill="currentColor" stroke="none"/>',
+  play:'<path d="M8 5.2l10.5 6.8L8 18.8z" fill="currentColor" stroke="none"/>',
+  pause:'<rect x="7" y="5" width="3.6" height="14" rx="1.2" fill="currentColor" stroke="none"/><rect x="13.4" y="5" width="3.6" height="14" rx="1.2" fill="currentColor" stroke="none"/>',
+  volume:'<path d="M4 9.5h3L11 6v12l-4-3.5H4z"/><path d="M14.5 9.2a4 4 0 0 1 0 5.6"/><path d="M17.2 6.6a7.6 7.6 0 0 1 0 10.8"/>',
+  mute:'<path d="M4 9.5h3L11 6v12l-4-3.5H4z"/><path d="M15 9.5l5 5M20 9.5l-5 5"/>',
+  stop:'<rect x="6" y="6" width="12" height="12" rx="2.4"/>',
+  min:'<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 15.5h8"/>',
+  refresh:'<path d="M20 12a8 8 0 1 1-2.4-5.7"/><path d="M20 4v4.6h-4.6"/>',
+  link:'<path d="M10 14a4 4 0 0 0 5.7 0l3-3A4 4 0 0 0 13 5.3l-1.2 1.2"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3A4 4 0 0 0 11 18.7l1.2-1.2"/>',
+  qr:'<rect x="4" y="4" width="6" height="6" rx="1.2"/><rect x="14" y="4" width="6" height="6" rx="1.2"/><rect x="4" y="14" width="6" height="6" rx="1.2"/><path d="M14 14h2.6v2.6H14zM19.4 14v2.6M14 19.4h6"/>',
+  history:'<path d="M4 12a8 8 0 1 0 3-6.3"/><path d="M4 5v4.2h4.2"/><path d="M12 8v4.6l3 1.8"/>',
+  chart:'<path d="M5 19V9"/><path d="M12 19V5"/><path d="M19 19v-7"/>',
+  bug:'<rect x="8" y="8.5" width="8" height="10" rx="4"/><path d="M9.2 5.4L10.8 8M14.8 5.4L13.2 8M4 12.5h4M16 12.5h4M5.2 17.5l3-1.8M18.8 17.5l-3-1.8"/>',
+  tv:'<rect x="3" y="5" width="18" height="12" rx="2.2"/><path d="M8 20.5h8"/><path d="M12 17v3.5"/>',
+  account:'<circle cx="12" cy="8.4" r="3.6"/><path d="M5 20.4a7 7 0 0 1 14 0"/>',
+  lock:'<rect x="5" y="11" width="14" height="9" rx="2.2"/><path d="M8.6 11V8.2a3.4 3.4 0 0 1 6.8 0V11"/>',
+  wifi:'<path d="M3.4 9a13 13 0 0 1 17.2 0"/><path d="M6.4 12.6a8.6 8.6 0 0 1 11.2 0"/><path d="M9.4 16.1a4 4 0 0 1 5.2 0"/><circle cx="12" cy="19.2" r="1" fill="currentColor" stroke="none"/>',
+  settings:'<path d="M4 7h9M17 7h3M4 12h3M11 12h9M4 17h7M15 17h5"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="13" cy="17" r="2"/>',
+  more:'<circle cx="6" cy="12" r="1.3" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.3" fill="currentColor" stroke="none"/><circle cx="18" cy="12" r="1.3" fill="currentColor" stroke="none"/>',
+  search:'<circle cx="11" cy="11" r="6.2"/><path d="M15.6 15.6L20 20"/>',
+  plus:'<path d="M12 5v14M5 12h14"/>',
+  signal:'<path d="M4 18v-3M9 18v-6M14 18v-9M19 18V6"/>',
+  battery:'<rect x="3" y="8" width="16" height="8" rx="2.4"/><path d="M21.5 11v2"/><rect x="5" y="10" width="9.5" height="4" rx="1.2" fill="currentColor" stroke="none"/>',
+  bell:'<path d="M6.2 16.2V11a5.8 5.8 0 0 1 11.6 0v5.2l1.6 2H4.6z"/><path d="M10 19.4a2 2 0 0 0 4 0"/>',
+  bolt:'<path d="M13 3L6.4 13.2h4.6l-1 7.8 6.6-10.4h-4.6z"/>',
+  access:'<circle cx="12" cy="4.8" r="1.7"/><path d="M5 8.4l7 1.6 7-1.6"/><path d="M12 10v4.6l-2.6 5.4M12 14.6l2.6 5.4"/>',
+  overlay:'<rect x="4" y="4" width="16" height="16" rx="3.4"/><circle cx="15" cy="13" r="2.4"/>',
+  copy:'<rect x="4" y="8" width="12" height="12" rx="2.4"/><path d="M8 8V6.4A2.4 2.4 0 0 1 10.4 4H18a2.4 2.4 0 0 1 2.4 2.4V14a2.4 2.4 0 0 1-2.4 2.4h-1.6"/>',
+  replay:'<path d="M20 12a8 8 0 1 1-2.4-5.7"/><path d="M20 4v4.6h-4.6"/><path d="M11.6 9.4l4.4 2.6-4.4 2.6z" fill="currentColor" stroke="none"/>',
+  next:'<path d="M6 5.4l8.6 6.6L6 18.6z" fill="currentColor" stroke="none"/><path d="M18 5.4v13.2"/>',
+  shield:'<path d="M12 3.4l7.4 2.8v5.4c0 4.2-2.8 7.6-7.4 9-4.6-1.4-7.4-4.8-7.4-9V6.2z"/><path d="M9.2 12.2l2 2 3.6-3.8"/>',
+  eye:'<path d="M2.8 12S6.4 6.4 12 6.4 21.2 12 21.2 12 17.6 17.6 12 17.6 2.8 12 2.8 12z"/><circle cx="12" cy="12" r="2.6"/>'
+};
+function ic(n,s){s=s||20;return '<svg class="ic" width="'+s+'" height="'+s+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+IC[n]+'</svg>';}
+function skipIc(dir,size){
+  const c = dir==='back'
+    ? '<path d="M10.4 5L5.4 10l5 5"/><path d="M15.4 5l-5 5 5 5"/>'
+    : '<path d="M5.2 5l5 5-5 5"/><path d="M10.2 5l5 5-5 5"/>';
+  return '<svg class="ic" width="'+(size||30)+'" height="'+(size||20)+'" viewBox="0 0 30 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+c+'<text x="24.6" y="14" font-size="9" font-weight="700" text-anchor="middle" fill="currentColor" stroke="none" font-family="ui-monospace,Menlo,monospace">10</text></svg>';
+}
+const pad = n => String(n).padStart(2,'0');
+function fmt(s){ s=Math.max(0,Math.round(s)); const h=Math.floor(s/3600), m=Math.floor(s%3600/60), x=s%60; return h ? h+':'+pad(m)+':'+pad(x) : pad(m)+':'+pad(x); }
+const clamp = (v,a,b) => Math.min(b,Math.max(a,v));
+const pctOf = (pos,dur) => dur ? clamp(pos/dur*100,0,100) : 0;
+
+/* ==================================================================
+   7. 组件渲染函数（Tab1 与 Tab2 共用同一套 render）
+   ================================================================== */
+const TITLE = '分布式共识入门 · 第 3 讲';
+const UPN = '码农实验室';
+
+function sb(light){
+  return '<div class="sb"'+(light?' data-t="light"':'')+'><span class="bc-num">21:34</span><span class="sb-r">'+ic('signal',14)+ic('wifi',14)+ic('battery',16)+'</span></div>';
+}
+
+/* --- B 站播放页占位底图（中性灰阶，最多 1 个 6dp 粉点） --- */
+function mock(){
+  let cmt='';
+  for(let i=0;i<11;i++){
+    cmt += '<div class="vm-cmt"><i></i><div><span class="vm-blk w40"></span><span class="vm-blk '+(i%2?'w70':'w60')+'"></span></div></div>';
+  }
+  return '<div class="bc-video-mock" aria-hidden="true">'
+    + '<div class="vm-top"><span class="vm-ic">'+ic('chevL',22)+'</span><span class="vm-blk w60"></span><span class="vm-blk w28"></span></div>'
+    + '<div class="vm-video">'
+      + '<span class="vm-abs a"></span><span class="vm-abs b"></span><span class="vm-abs c"></span><span class="vm-play"></span>'
+      + '<div class="vm-ctrl">'
+        + '<div class="vm-line"><i></i></div>'
+        + '<div class="vm-ctrl-bar"><span style="color:var(--bc-mk-4)">'+ic('play',16)+'</span><span class="vm-blk w40"></span><span style="flex:1"></span><span class="vm-blk w20"></span><span class="vm-blk w20"></span></div>'
+      + '</div>'
+    + '</div>'
+    + '<div class="vm-body">'
+      + '<div class="vm-row"><span class="vm-blk w100"></span></div>'
+      + '<div class="vm-row"><span class="vm-blk w70"></span></div>'
+      + '<div class="vm-row" style="align-items:center;gap:6px"><span class="vm-pinkdot"></span><span class="vm-blk w28"></span></div>'
+      + '<div class="vm-acts">'
+        + '<span class="vm-act"><i></i><span class="vm-blk w20"></span></span>'
+        + '<span class="vm-act"><i></i><span class="vm-blk w20"></span></span>'
+        + '<span class="vm-act"><i></i><span class="vm-blk w20"></span></span>'
+        + '<span class="vm-act"><i></i><span class="vm-blk w20"></span></span>'
+      + '</div>'
+      + cmt
+    + '</div></div>';
+}
+
+/* --- 悬浮球四态 --- */
+function ball(state){
+  let inner;
+  if(state==='loading'){
+    inner = '<svg class="bc-ball__spin" width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.6" fill="none" stroke="var(--bc-ov-border-strong)" stroke-width="2"/><path d="M10 2.4a7.6 7.6 0 0 1 7.6 7.6" fill="none" stroke="var(--bc-accent)" stroke-width="2" stroke-linecap="round"/></svg>';
+  } else {
+    inner = ic('cast',24);
+  }
+  let badge='';
+  if(state==='casting') badge='<span class="bc-ball__badge is-cast"></span>';
+  if(state==='error') badge='<span class="bc-ball__badge is-err" aria-hidden="true">!</span>';
+  const label = state==='casting' ? '投屏中，点击打开控制面板' : state==='error' ? '投屏异常，点击查看原因' : state==='loading' ? '正在识别视频' : '投屏悬浮球';
+  return '<button class="bc-ball" data-state="'+state+'" data-act="ball" aria-label="'+label+'">'+inner+badge+'</button>';
+}
+
+/* --- 进度条 7 态 --- */
+function progress(o){
+  const p = pctOf(o.pos,o.dur);
+  return '<div class="bc-progress" data-state="'+o.state+'">'
+    + '<div class="bc-progress__hit" data-drag="seek" role="slider" aria-label="播放进度" aria-valuemin="0" aria-valuemax="'+Math.round(o.dur)+'" aria-valuenow="'+Math.round(o.pos)+'">'
+      + '<div class="bc-progress__bubble" data-pg="bubble">'+(o.bubble||'→ 00:00')+'</div>'
+      + '<div class="bc-progress__track">'
+        + '<div class="bc-progress__fill" data-pg="fill" style="width:'+p.toFixed(2)+'%"></div>'
+        + '<div class="bc-progress__thumb" data-pg="thumb" style="left:'+p.toFixed(2)+'%"></div>'
+        + (o.pulse ? '<div class="bc-progress__pulse" style="left:'+p.toFixed(2)+'%"></div>' : '')
+      + '</div>'
+    + '</div>'
+    + '<div class="bc-progress__times"><span class="bc-num bc-progress__cur" data-pg="cur">'+fmt(o.pos)+'</span><span class="bc-num bc-progress__dur" data-pg="dur">'+(o.durText || fmt(o.dur))+'</span></div>'
+    + (o.note ? '<div class="bc-progress__note">'+o.note+'</div>' : '')
+    + '</div>';
+}
+
+/* --- 错误条 --- */
+function errorbar(o){
+  const cls = o.kind==='warn' ? ' is-warn' : o.kind==='info' ? ' is-info' : '';
+  const icon = o.kind==='info' ? 'info' : 'warn';
+  return '<div class="bc-errorbar'+cls+'" role="alert">'
+    + '<span class="bc-errorbar__ic">'+ic(icon,18)+'</span>'
+    + '<div class="bc-errorbar__bd">'
+      + '<div class="bc-errorbar__t">'+o.title+'</div>'
+      + (o.body ? '<div class="bc-errorbar__s">'+o.body+'</div>' : '')
+      + (o.acts ? '<div class="bc-errorbar__acts">'+o.acts.map(function(a){return '<button class="bc-errorbar__act" data-act="'+a.a+'">'+a.l+'</button>';}).join('')+'</div>' : '')
+    + '</div></div>';
+}
+
+/* --- 最小化小条 --- */
+function mini(s){
+  const p = pctOf(s.pos,s.dur);
+  return '<div class="bc-mini" data-act="restore" aria-label="恢复控制面板">'
+    + '<span class="bc-mini__dev">'+ic('tv',14)+'<span>客厅电视</span></span>'
+    + '<span class="bc-mini__track"><span class="bc-mini__fill" data-pg="mfill" style="width:'+p.toFixed(2)+'%"></span></span>'
+    + '<span class="bc-num bc-mini__time" data-pg="mtime">'+fmt(s.pos)+'</span>'
+    + '<button class="bc-mini__btn" data-act="mini-pause" aria-label="'+(s.st==='Playing'?'暂停':'播放')+'">'+ic(s.st==='Playing'?'pause':'play',16)+'</button>'
+    + '<button class="bc-mini__btn" data-act="stop-open" aria-label="停止投屏">'+ic('stop',16)+'</button>'
+    + '</div>';
+}
+
+/* --- 通知栏头部（媒体通知与普通通知共用） --- */
+function shadeHead(){
+  return '<div class="shade-top">'
+    + '<div class="shade-time bc-num">21:34</div>'
+    + '<div class="shade-date">12月24日 周三</div>'
+    + '<div class="shade-tiles">'
+      + '<span class="shade-tile">'+ic('wifi',20)+'</span>'
+      + '<span class="shade-tile">'+ic('signal',20)+'</span>'
+      + '<span class="shade-tile">'+ic('bolt',20)+'</span>'
+      + '<span class="shade-tile">'+ic('settings',20)+'</span>'
+    + '</div>'
+  + '</div>';
+}
+
+/* --- 通知栏媒体通知 P8 --- */
+function notif(v){
+  const s = v.sess, p = pctOf(s.pos,s.dur);
+  const playing = s.st==='Playing';
+  const off = s.st==='Disconnected';
+  return '<div class="shade" data-act="notif-close" role="dialog" aria-label="Android 通知栏">'
+    + '<div class="shade-bg"></div>'
+    + '<div class="shade-in">'
+      + shadeHead()
+      + '<div class="bc-notif">'
+        + '<div class="bc-notif__top"><span class="bc-notif__ic">'+ic('cast',14)+'</span><span>投屏悬浮球 · '+(off?'连接已断开':'正在投屏')+'</span><span class="bc-notif__now">现在</span></div>'
+        + '<div class="bc-notif__title">'+TITLE+'</div>'
+        + (off ? '<div class="bc-notif__exp" style="border:0;margin-top:6px;padding-top:0">'+ic('warn',14)+'<span style="color:var(--bc-danger)">连接已断开，电视可能已停止播放</span></div>' : '')
+        + '<div class="bc-notif__prog"><span class="bc-notif__track"><span class="bc-notif__fill" data-pg="nfill" style="width:'+p.toFixed(2)+'%"></span></span><span class="bc-num bc-notif__time" data-pg="ntime">'+fmt(s.pos)+' / '+fmt(s.dur)+'</span></div>'
+        + '<div class="bc-notif__acts">'
+          + '<button class="bc-iconbtn" data-act="notif-rew" aria-label="快退 10 秒">'+skipIc('back',26)+'</button>'
+          + '<button class="bc-iconbtn" data-act="notif-play" aria-label="'+(playing?'暂停':'播放')+'">'+ic(playing?'pause':'play',20)+'</button>'
+          + '<button class="bc-iconbtn" data-act="notif-fwd" aria-label="快进 10 秒">'+skipIc('fwd',26)+'</button>'
+          + '<span style="flex:1"></span>'
+          + '<button class="bc-iconbtn is-stop" data-act="notif-stop" aria-label="停止投屏">'+ic('stop',20)+'</button>'
+        + '</div>'
+        + '<div class="bc-notif__exp"><span>输出设备 客厅电视</span><span style="flex:1"></span><span class="bc-num" data-pg="nvol">'+(s.muted?'已静音':s.vol+'%')+'</span></div>'
+      + '</div>'
+    + '</div></div>';
+}
+
+/* --- 通知栏：悬浮球已隐藏的恢复入口（M2-08，普通通知，不是媒体控制） --- */
+function notifHidden(){
+  return '<div class="shade" role="dialog" aria-label="Android 通知栏">'
+    + '<div class="shade-bg"></div>'
+    + '<div class="shade-in">'
+      + shadeHead()
+      + '<div class="bc-notif">'
+        + '<div class="bc-notif__top"><span class="appicon">'+ic('cast',12)+'</span><span>投屏悬浮球 · 悬浮球已隐藏</span><span class="bc-notif__now">现在</span></div>'
+        + '<div class="f g12 ac mt12">'
+          + '<span class="f1 minw0 t13 c2">点此重新显示悬浮球</span>'
+          + '<button class="bc-btn is-secondary is-sm" data-act="noop">显示悬浮球</button>'
+        + '</div>'
+      + '</div>'
+    + '</div></div>';
+}
+
+/* --- 中性灰阶占位底图：手机桌面（无品牌、无图标细节） --- */
+function mockDesktop(){
+  let apps='';
+  for(let i=0;i<12;i++) apps += '<span class="desk-app"><i></i><b></b></span>';
+  let dock='';
+  for(let i=0;i<4;i++) dock += '<i></i>';
+  return '<div class="desk" aria-hidden="true">'
+    + '<div class="desk-grid">'+apps+'</div>'
+    + '<div class="desk-dock">'+dock+'</div>'
+  + '</div>';
+}
+
+/* --- 中性灰阶占位底图：其他 App 的浅色文章阅读页 --- */
+function mockArticle(){
+  const ws=[100,94,100,76,100,88,100,64,100,96,82];
+  let lines='';
+  for(let i=0;i<ws.length;i++) lines += '<span class="art-l" style="width:'+ws[i]+'%"></span>';
+  return '<div class="art" aria-hidden="true">'
+    + '<div class="art-top"><span class="art-ic">'+ic('chevL',20)+'</span><span class="art-ttl"></span><span class="art-ic">'+ic('more',20)+'</span></div>'
+    + '<div class="art-body">'
+      + '<span class="art-h1"></span><span class="art-h2"></span>'
+      + '<div class="art-meta"><span class="art-av"></span><span class="art-m"></span><span class="art-m" style="width:38px"></span></div>'
+      + '<div class="art-img"></div>'
+      + '<div class="art-lines">'+lines+'</div>'
+    + '</div>'
+    + '<div class="art-bar">'+ic('check',20)+ic('more',20)+ic('eye',20)+ic('info',20)+'</div>'
+  + '</div>';
+}
+
+/* --- 长按快捷菜单（M2-07） --- */
+function menuHtml(){
+  const items = [
+    ['eye','隐藏悬浮球（本次）'],
+    ['settings','打开设置'],
+    ['stop','结束投屏']
+  ];
+  return '<div class="bc-menu" role="menu" aria-label="悬浮球快捷菜单" style="right:76px;top:296px">'
+    + items.map(function(it){
+      return '<button class="bc-menu__i" role="menuitem" data-act="noop">'+ic(it[0],18)+'<span>'+it[1]+'</span></button>';
+    }).join('')
+  + '</div>';
+}
+
+/* --- 拖拽吸附 / 安全区标注（M2-02） --- */
+function safeBands(){
+  return '<span class="snap-l" aria-hidden="true"></span><span class="snap-r" aria-hidden="true"></span>'
+    + '<div class="safeband is-top" aria-hidden="true"></div>'
+    + '<span class="safetag" style="top:32px">顶部安全区 28dp</span>'
+    + '<div class="safeband is-bottom"><span class="safeband__lbl">'+ic('info',12)+'<span>不遮挡 · 底部 56dp 导航与播放控制</span></span></div>';
+}
+
+/* --- 悬浮球专题画板（I 组：常驻 / 长按菜单 / 拖拽吸附 / 隐藏恢复） --- */
+function screenI(v){
+  const kind = v.mock || 'bili';
+  const scene = v.scene || '';
+  let h='';
+  if(kind==='desktop') h = mockDesktop();
+  else if(kind==='article') h = mockArticle();
+  else h = mock();
+
+  if(kind==='desktop' || kind==='article'){
+    if(v.notif !== 'hidden'){
+      h += ball('idle').replace('class="bc-ball"', 'class="bc-ball'+(kind==='article'?' on-light':'')+'"');
+    }
+    h += sb(kind==='article');
+    if(v.notif === 'hidden') h += notifHidden();
+    return h;
+  }
+
+  if(scene==='menu'){
+    h += ball('casting').replace('class="bc-ball"','class="bc-ball is-press"');
+    h += menuHtml();
+  } else if(scene==='drag'){
+    h += ball('idle').replace('class="bc-ball"','class="bc-ball is-drag" style="left:132px;right:auto;top:326px"');
+    h += safeBands();
+  }
+  h += sb(false);
+  return h;
+}
+
+/* --- P7 控制面板 --- */
+function p7(v){
+  const s = v.sess, st = s.st;
+  const headState = st==='Paused' ? '已暂停' : st==='Seeking' ? '正在跳转…' : st==='Disconnected' ? '连接已断开'
+    : st==='Reconnecting' ? '正在重连…' : st==='Ended' ? '播放结束' : '正在投屏';
+  const hicCls = st==='Disconnected' ? ' is-bad' : (st==='Paused'||st==='Ended') ? ' is-pause' : '';
+  const pgState = v.pgState || (st==='Seeking' ? 'seeking' : st==='Disconnected' ? 'offline' : (s.locked || s.live) ? 'locked' : 'normal');
+  const dead = st==='Disconnected' || st==='Reconnecting' || st==='Ended';
+  const locked = pgState==='locked' || pgState==='offline';
+  const dim = st==='Disconnected' ? ' is-dim' : '';
+  const playing = st==='Playing';
+  /* seeking 期间保持「暂停」图标（seek 由播放态发起），并让控制按钮短暂置灰 */
+  const showPause = st==='Playing' || st==='Seeking';
+  const seekOpt = st==='Seeking' ? ' is-opt' : '';
+
+  /* 进度区 */
+  let note='';
+  if(pgState==='seeking') note='<span class="bc-spinner"></span>正在跳转…';
+  else if(s.live) note=ic('info',14)+'<span>该内容不支持拖动进度</span>';
+  else if(pgState==='locked') note=ic('info',14)+'<span>该内容不支持拖动进度</span>';
+  let prog = progress({
+    state: pgState,
+    pos: s.pos, dur: s.dur,
+    durText: s.live ? '--:--' : null,
+    bubble: '→ '+fmt(s.pos),
+    pulse: pgState==='seeking',
+    note: note
+  });
+
+  /* 错误条 */
+  let err='';
+  if(v.err) err = errorbar(v.err);
+  else if(st==='Disconnected') err = errorbar({kind:'danger',title:'连接已断开',body:'电视可能已停止播放。重连后会自动恢复到原来的进度。',acts:[{l:'重连',a:'reconnect'},{l:'重新投屏',a:'recast'}]});
+  else if(st==='Ended') err = errorbar({kind:'info',title:'播放结束',body:'可以重新播放，或继续下一集。',acts:[{l:'重新播放',a:'replay-again'},{l:'下一集',a:'next-ep'}]});
+
+  const dis = dead ? ' disabled' : '';
+  const skipDis = (dead || s.live || pgState==='locked' || s.pos<=0) ? ' disabled' : '';
+  const skipDisF = (dead || s.live || pgState==='locked' || s.pos>=s.dur) ? ' disabled' : '';
+
+  let miniCtl = '<div class="p7-ctrl">'
+    + '<button class="bc-skipbtn'+seekOpt+'" data-act="rew" aria-label="快退 10 秒"'+skipDis+'>'+skipIc('back',30)+'</button>'
+    + '<button class="bc-playbtn'+(st==='Seeking'||st==='Reconnecting'?' is-opt':'')+'" data-act="toggle" aria-label="'+(showPause?'暂停':'播放')+'"'+dis+'>'+ic(showPause?'pause':'play',30)+'</button>'
+    + '<button class="bc-skipbtn'+seekOpt+'" data-act="fwd" aria-label="快进 10 秒"'+skipDisF+'>'+skipIc('fwd',30)+'</button>'
+    + '</div>';
+
+  const volOff = dead ? ' is-off' : '';
+  const volRow = '<div class="p7-vol'+volOff+'">'
+    + '<button class="bc-iconbtn" data-act="mute" aria-label="'+(s.muted?'取消静音':'静音')+'"'+dis+'>'+ic(s.muted?'mute':'volume',20)+'</button>'
+    + '<div class="bc-slider'+(dead?' is-off':'')+'" data-drag="vol" role="slider" aria-label="电视音量" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+s.vol+'">'
+      + '<div class="bc-slider__track"><div class="bc-slider__fill" data-pg="vfill" style="width:'+s.vol+'%"></div><div class="bc-slider__thumb" data-pg="vthumb" style="left:'+s.vol+'%"></div></div>'
+    + '</div>'
+    + '<span class="bc-num p7-volv" data-pg="vval">'+(s.muted?'已静音':s.vol+'%')+'</span>'
+    + '<button class="p7-mute" data-act="mute"'+dis+'>'+(s.muted?'取消静音':'静音')+'</button>'
+    + '</div>';
+
+  const sub = s.live ? 'AVC' : (s.q + ' · AVC');
+  const livePill = s.live ? '<span class="bc-pill is-warn" style="margin-left:8px"><i></i>直播中</span>' : '';
+
+  return '<div class="bc-sheet is-p7'+dim+'" role="dialog" aria-label="投屏控制面板">'
+    + '<div class="bc-sheet__handle"></div>'
+    + '<div class="p7-head">'
+      + '<span class="p7-hic'+hicCls+'">'+ic('cast',18)+'</span>'
+      + '<span class="p7-hstate">'+headState+'</span><span class="p7-hdev">· 客厅电视</span>'
+      + '<span class="p7-head-r">'
+        + '<button class="bc-iconbtn" data-act="notif" aria-label="显示通知栏">'+ic('bell',20)+'</button>'
+        + '<button class="bc-iconbtn" data-act="min" aria-label="最小化为悬浮小条"'+dis+'>'+ic('min',20)+'</button>'
+        + '<button class="bc-iconbtn" data-act="close7" aria-label="收起控制面板">'+ic('close',20)+'</button>'
+      + '</span>'
+    + '</div>'
+    + '<div class="bc-hr"></div>'
+    + '<div class="p7-title">'+TITLE+'</div>'
+    + '<div class="p7-sub">'+sub+livePill+'</div>'
+    + (err ? '<div style="margin-bottom:6px">'+err+'</div>' : '')
+    + miniCtl
+    + prog
+    + '<div class="bc-hr"></div>'
+    + volRow
+    + '<div class="p7-seg">'
+      + '<button class="bc-btn is-secondary" data-act="noop"'+dis+'>选集</button>'
+      + '<button class="bc-btn is-secondary" data-act="noop"'+dis+'>换清晰度</button>'
+      + '<button class="bc-btn is-secondary" data-act="noop"'+dis+'>换设备</button>'
+    + '</div>'
+    + '<div class="p7-stop"><button class="bc-btn is-danger is-block" data-act="stop-open">停止投屏</button></div>'
+    + '</div>';
+}
+
+/* --- 停止确认弹层 --- */
+function stopSheet(){
+  return '<div class="bc-sheet is-stop" role="dialog" aria-label="停止投屏确认">'
+    + '<div class="bc-sheet__handle"></div>'
+    + '<div style="padding:4px 2px 0">'
+      + '<div class="bc-sheet__title" style="font-size:18px">停止投屏？</div>'
+      + '<p style="margin-top:6px;font-size:14px;line-height:1.5;color:var(--bc-ov-text-2)">电视将停止播放。</p>'
+      + '<div class="f g8 mt16">'
+        + '<button class="bc-btn is-secondary f1" data-act="stop-no">继续观看</button>'
+        + '<button class="bc-btn is-danger-solid f1" data-act="stop-yes">停止</button>'
+      + '</div>'
+    + '</div></div>';
+}
+
+/* --- P5 投屏面板 --- */
+const QOPTS = [
+  {id:'auto', name:'自动（最高可用）', label:'1080P60'},
+  {id:'116',  name:'1080P 60帧', vip:true, sub:'需大会员', label:'1080P60'},
+  {id:'112',  name:'1080P 高码率', vip:true, sub:'需大会员', label:'1080P+'},
+  {id:'80',   name:'1080P', label:'1080P'},
+  {id:'64',   name:'720P', label:'720P'},
+  {id:'32',   name:'480P', label:'480P'}
+];
+function qLabel(q, nonVip){
+  if(q==='auto') return nonVip ? '1080P' : '1080P60';
+  const o = QOPTS.find(function(x){return x.id===q;});
+  return o ? o.label : '1080P60';
+}
+function p5(v){
+  const o = v.p5 || {};
+  const mode = o.mode || 'normal';
+  const nonVip = v.login !== 'vip';
+  const q = o.q || 'auto';
+  const label = qLabel(q, nonVip);
+
+  if(mode==='empty'){
+    return '<div class="bc-sheet is-p5" role="dialog" aria-label="投屏面板">'
+      + '<div class="bc-sheet__handle"></div>'
+      + '<div class="bc-sheet__head"><span class="bc-sheet__title">投屏到电视</span><button class="bc-iconbtn" data-act="p5-close" aria-label="收起面板">'+ic('close',20)+'</button></div>'
+      + '<div class="bc-hr"></div>'
+      + '<div style="padding:6px 2px 0">'
+        + '<div style="display:flex;gap:10px;align-items:flex-start">'
+          + '<span style="color:var(--bc-ov-text-3);margin-top:2px">'+ic('link',20)+'</span>'
+          + '<div><div style="font-size:17px;font-weight:600">没找到 B 站链接</div>'
+          + '<p style="margin-top:6px;font-size:13px;line-height:1.55;color:var(--bc-ov-text-2)">在 B 站视频页点「分享 → 复制链接」，再点一下悬浮球。</p></div>'
+        + '</div>'
+        + '<div class="p5-sec">手动粘贴链接</div>'
+        + '<div class="bc-input"><span>粘贴 b23.tv 或 bilibili.com/video/BV…</span></div>'
+        + '<div class="p5-sec">去 B 站复制链接</div>'
+        + '<div class="bc-card is-tight" style="padding:10px 12px">'
+          + '<div class="f g8 ac t13 c2"><span class="bc-num c3">1</span><span>打开 B 站视频播放页</span></div>'
+          + '<div class="f g8 ac t13 c2 mt8"><span class="bc-num c3">2</span><span>点右上「分享」→「复制链接」</span></div>'
+          + '<div class="f g8 ac t13 c2 mt8"><span class="bc-num c3">3</span><span>回到这里点悬浮球，自动识别</span></div>'
+        + '</div>'
+        + '<div class="f g8 mt16">'
+          + '<button class="bc-btn is-secondary f1" data-act="p5-paste">手动粘贴链接</button>'
+          + '<button class="bc-btn is-ghost" data-act="p5-close">我知道了</button>'
+        + '</div>'
+      + '</div></div>';
+  }
+
+  const vipHint = (v.login==='novip')
+    ? '<div class="bc-note mt8">'+ic('info',14)+'<span>当前账号未开通大会员，已为你选择 1080P。</span></div>' : '';
+
+  const rows = QOPTS.map(function(op){
+    const dis = op.vip && nonVip;
+    const checked = q===op.id;
+    const tag = op.vip ? '<span class="bc-radio__tag">需大会员</span>' : '';
+    return '<button class="bc-radio" data-act="q" data-v="'+op.id+'" role="radio" aria-checked="'+checked+'"'+(dis?' aria-disabled="true"':'')+'>'
+      + '<span class="bc-radio__ring"></span>'
+      + '<span class="bc-radio__tx">'+op.name+'</span>'
+      + tag
+      + '</button>';
+  }).join('');
+
+  const devs = [
+    {n:'客厅电视', on:true},
+    {n:'卧室电视', on:false}
+  ].map(function(d){
+    return '<button class="bc-radio" data-act="dev" data-v="'+d.n+'" role="radio" aria-checked="'+(o.device===d.n)+'">'
+      + '<span class="bc-radio__ring"></span>'
+      + '<span class="bc-radio__tx">'+d.n+'</span>'
+      + (d.on?'<span class="bc-pill is-casting"><i></i>已连接</span>':'')
+      + '</button>';
+  }).join('');
+
+  return '<div class="bc-sheet is-p5" role="dialog" aria-label="投屏面板">'
+    + '<div class="bc-sheet__handle"></div>'
+    + '<div class="bc-sheet__head"><span class="bc-sheet__title">投屏到电视</span><button class="bc-iconbtn" data-act="p5-close" aria-label="收起面板">'+ic('close',20)+'</button></div>'
+    + '<div class="bc-hr"></div>'
+    + '<div class="p5-id">'
+      + '<div class="bc-video-cover"></div>'
+      + '<div class="p5-id-t">'
+        + '<div class="p5-t">'+TITLE+'</div>'
+        + '<div class="p5-m">'+UPN+' · 45:02 · 共 3 P</div>'
+        + '<button class="p5-p" data-act="noop">P1'+ic('chevD',14)+'</button>'
+      + '</div>'
+    + '</div>'
+    + '<div class="bc-hr"></div>'
+    + '<div class="p5-sec">清晰度</div>'
+    + '<div role="radiogroup" aria-label="清晰度">'+rows+'</div>'
+    + vipHint
+    + '<div class="bc-hr"></div>'
+    + '<div class="p5-sec">电视</div>'
+    + '<div role="radiogroup" aria-label="电视设备">'+devs+'</div>'
+    + '<div class="p5-links">'
+      + '<button class="bc-btn is-secondary is-sm" data-act="noop">'+ic('refresh',16)+'重新搜索</button>'
+      + '<button class="bc-btn is-secondary is-sm" data-act="noop">'+ic('link',16)+'手动输入 IP</button>'
+    + '</div>'
+    + '<div class="mt16">'
+      + '<button class="bc-btn is-primary is-block" data-act="start" style="height:52px">开始投屏 ('+label+')</button>'
+    + '</div>'
+    + '<div class="p5-foot"><button data-act="p5-empty">识别不对？手动粘贴链接</button></div>'
+    + '</div>';
+}
+
+/* --- P6 投屏进度浮层 --- */
+const P6STAGES = ['正在获取播放地址…','正在准备播放（1080P60）…','正在连接 客厅电视…','正在电视上开始播放…'];
+function p6(v){
+  const o = v.p6 || {};
+  const stage = o.stage||0;
+  const fail = !!o.fail;
+  const pct = [22,58,82,96][stage];
+  const eta = [9,7,3,1][stage];
+  let steps='';
+  for(let i=0;i<4;i++){
+    const cls = fail && i===stage ? 'is-now' : i<stage ? 'is-done' : i===stage ? 'is-now' : '';
+    let ico;
+    if(i<stage) ico = '<span style="color:var(--bc-accent)">'+ic('check',18)+'</span>';
+    else if(i===stage && !fail) ico = '<span class="bc-spinner"></span>';
+    else if(i===stage && fail) ico = '<span style="color:var(--bc-danger)">'+ic('warn',18)+'</span>';
+    else ico = '<span class="p6-dot"></span>';
+    const txt = fail && i===stage ? P6STAGES[i].replace('…','，超时') : P6STAGES[i];
+    steps += '<div class="p6-step '+cls+'"><span class="p6-ic">'+ico+'</span><span>'+txt+'</span></div>';
+  }
+  return '<div class="bc-sheet is-p6" role="dialog" aria-label="投屏进度">'
+    + '<div class="bc-sheet__handle"></div>'
+    + '<div class="bc-sheet__head"><span class="bc-sheet__title">正在投屏到 客厅电视</span><button class="bc-iconbtn" data-act="p6-cancel" aria-label="取消投屏">'+ic('close',20)+'</button></div>'
+    + '<div class="bc-hr"></div>'
+    + '<div class="p6-steps">'+steps+'</div>'
+    + (fail
+      ? '<div class="mt12">'+errorbar({kind:'warn',title:'准备超时',body:'试试降到 720P 再试一次。',acts:[{l:'重试',a:'p6-retry'},{l:'降到 720P',a:'p6-720'}]})+'</div>'
+      : '<div class="p6-bar"><i style="width:'+pct+'%"></i></div>'
+        + '<div class="p6-eta"><span>预计还需 <span class="bc-num">'+eta+'</span> 秒</span><span class="bc-num">'+pct+'%</span></div>')
+    + '<div class="mt16"><button class="bc-btn is-ghost is-block" data-act="p6-cancel">取消投屏</button></div>'
+    + '</div>';
+}
+
+/* ==================================================================
+   8. 页面（.pg 全屏页）
+   ================================================================== */
+function screenP0(){
+  return sb(true)
+    + '<div class="pg-wrap splash">'
+      + '<div class="splash-mark">'+ic('cast',34)+'</div>'
+      + '<div class="splash-name">投屏悬浮球</div>'
+      + '<div class="splash-sub">把 B 站 视频投到客厅电视<br>用你自己账号的清晰度权益</div>'
+      + '<div class="splash-foot"><span class="bc-num">v1.1.0</span> · 本地运行，不上传任何数据</div>'
+    + '</div>';
+}
+
+function screenP1(v){
+  const agreed = !!v.agreed;
+  const pts = [
+    ['shield','不修改、不注入 B 站官方 App'],
+    ['lock','不绕过付费、版权与地区限制'],
+    ['eye','Cookie 仅在本机加密保存'],
+    ['chart','不统计、不上传、不分享任何数据']
+  ].map(function(p){
+    return '<div class="f g10 ac mt12"><span class="c3">'+ic(p[0],18)+'</span><span class="t13 c2">'+p[1]+'</span></div>';
+  }).join('');
+  return sb(true)
+    + '<div class="pg-wrap">'
+      + '<div class="pg-head"><div class="pg-h-t"><div class="pg-h1">使用前请了解</div></div></div>'
+      + '<div class="pg-scroll">'
+        + '<p class="pg-lead">本工具为个人自用/学习研究的辅助投屏工具，使用你自己的 B 站账号访问公开接口，不修改官方 App，不绕过付费、版权与地区限制；账号 Cookie 仅在本机加密保存，不上传、不统计、不分享。请遵守 B 站用户协议与相关法律法规。</p>'
+        + '<div class="mt16">'+pts+'</div>'
+        + '<div class="bc-note mt24">'+ic('info',14)+'<span>使用第三方客户端访问接口可能违反 B 站用户协议，存在账号风险，请自行判断。</span></div>'
+      + '</div>'
+      + '<div class="pg-foot">'
+        + '<button class="bc-check" data-act="agree" aria-pressed="'+agreed+'"><span class="bc-check__box">'+ic('check',14)+'</span><span>我已阅读并了解上述说明</span></button>'
+        + (agreed ? '' : '<p class="bc-reason">'+ic('info',12)+'勾选上方「我已阅读并了解」后可继续</p>')
+        + '<div class="f g8 mt8"><button class="bc-btn is-ghost" data-act="noop">退出</button><button class="bc-btn is-primary f1" data-act="consent"'+(agreed?'':' disabled')+'>我已了解并同意</button></div>'
+      + '</div>'
+    + '</div>';
+}
+
+const PERMDEFS = [
+  {ic:'overlay', n:'显示在其他应用上层', s:'用于在 B 站 页面上显示悬浮球', req:'必需'},
+  {ic:'bell', n:'通知', s:'用于投屏时保持后台运行与播放控制', req:'必需'},
+  {ic:'bolt', n:'忽略电池优化', s:'避免投屏被系统中断', req:'建议'},
+  {ic:'access', n:'无障碍服务', s:'自动识别当前页面视频，免去复制链接', req:'可选'}
+];
+function screenP2(v){
+  const perms = v.perms || [false,false,false,false];
+  const n = perms.filter(Boolean).length;
+  const rows = PERMDEFS.map(function(p,i){
+    const on = !!perms[i];
+    return '<div class="perm-row">'
+      + '<span class="bc-row-ic">'+ic(p.ic,20)+'</span>'
+      + '<div class="f1 minw0"><div class="perm-t"><span>'+p.n+'</span><span class="perm-req">'+p.req+'</span></div><div class="perm-s">'+p.s+'</div></div>'
+      + '<span class="bc-pill '+(on?'is-ok':'')+'"><i></i>'+(on?'已开启':'未开启')+'</span>'
+      + (on
+        ? '<button class="bc-btn is-ghost is-sm" disabled>已完成</button>'
+        : '<button class="bc-btn is-secondary is-sm" data-act="perm" data-v="'+i+'">去开启</button>')
+      + '</div>';
+  }).join('');
+  return sb(true)
+    + '<div class="pg-wrap">'
+      + '<div class="pg-head"><div class="pg-h-t"><div class="pg-h1">开始前需要几项权限</div><div class="pg-sub">悬浮窗与通知为必需项，其余可稍后开启</div></div><span class="bc-pill"><i></i><span class="bc-num">'+n+'/4</span> 已开启</span></div>'
+      + '<div class="pg-scroll"><div class="bc-card" style="padding:0">'+rows+'</div>'
+        + '<div class="bc-note mt16">'+ic('info',14)+'<span>拒绝悬浮窗权限仍可用「手动粘贴链接 → 投屏」的无悬浮窗模式。</span></div>'
+      + '</div>'
+      + '<div class="pg-foot">'
+        + (perms[0] ? '' : '<p class="bc-reason">'+ic('info',12)+'未开启悬浮窗权限，仍可手动粘贴链接投屏</p>')
+        + '<div class="f g8 mt8"><button class="bc-btn is-ghost" data-act="p2-later">稍后再说</button><button class="bc-btn is-primary f1" data-act="p2-next">继续</button></div>'
+      + '</div>'
+    + '</div>';
+}
+
+function screenP3(v){
+  const login = v.login || 'out';
+  const dev = v.dev || 'none';
+  const acc = login==='out'
+    ? '<div class="bc-card f g12 ac">'
+      + '<span class="avatar">'+ic('account',22)+'</span>'
+      + '<div class="f1 minw0"><div class="t15 b6">未登录</div><div class="t12 c3 mt4">登录后可获取你自己的清晰度权益</div></div>'
+      + '<button class="bc-btn is-secondary is-sm" data-act="to-login">去登录</button>'
+      + '</div>'
+    : '<div class="bc-card">'
+      + '<div class="f g12 ac">'
+        + '<span class="avatar">阿</span>'
+        + '<div class="f1 minw0">'
+          + '<div class="f g8 ac"><span class="t15 b6">阿澈</span>'
+            + (login==='vip' ? '<span class="bc-pill is-member"><i></i>大会员</span>' : '<span class="bc-pill"><i></i>非大会员</span>')
+          + '</div>'
+          + '<div class="t12 c3 mt4">'+(login==='vip' ? '大会员 <span class="bc-num">2027-03</span> 到期' : '清晰度上限 <span class="bc-num">1080P</span>')+'</div>'
+        + '</div>'
+        + '<button class="bc-btn is-ghost is-sm" data-act="noop">退出登录</button>'
+      + '</div></div>';
+
+  let devBody;
+  if(dev==='ok'){
+    devBody = '<div class="bc-card" style="padding:0">'
+      + '<div class="bc-row"><span class="bc-row-ic">'+ic('tv',20)+'</span><div class="bc-row-tx"><div class="bc-row-t">客厅电视</div><div class="bc-row-s">客厅 · DLNA</div></div><span class="bc-pill is-casting"><i></i>已连接</span><button class="bc-btn is-ghost is-sm" data-act="noop">断开</button></div>'
+      + '<div class="bc-row"><span class="bc-row-ic">'+ic('tv',20)+'</span><div class="bc-row-tx"><div class="bc-row-t">卧室电视</div><div class="bc-row-s">卧室 · DLNA</div></div><button class="bc-btn is-secondary is-sm" data-act="noop">连接</button></div>'
+      + '</div>';
+  } else if(dev==='searching'){
+    devBody = '<div class="bc-card" style="padding:0">'
+      + '<div class="bc-row"><span class="bc-row-ic">'+ic('tv',20)+'</span><div class="bc-row-tx"><div class="skel" style="width:88px"></div><div class="skel mt8" style="width:56px"></div></div><span class="bc-pill is-warn"><i></i>搜索中</span></div>'
+      + '<div class="bc-row"><span class="bc-row-ic">'+ic('tv',20)+'</span><div class="bc-row-tx"><div class="skel" style="width:64px"></div><div class="skel mt8" style="width:44px"></div></div></div>'
+      + '</div><p class="t12 c3 mt8" style="padding-left:2px">正在搜索电视…</p>';
+  } else {
+    devBody = '<div class="bc-card">'
+      + '<div class="f g10 ac"><span class="c3">'+ic('warn',18)+'</span><span class="t15 b6">没搜到电视</span></div>'
+      + '<p class="t13 c2 mt8" style="line-height:1.55">请确认手机和电视连的是同一个 Wi-Fi，且路由器未开启「AP 隔离」。</p>'
+      + '<div class="f g8 mt12"><button class="bc-btn is-secondary is-sm" data-act="noop">'+ic('refresh',16)+'重新搜索</button><button class="bc-btn is-ghost is-sm" data-act="noop">手动输入 IP</button></div>'
+      + '</div>';
+  }
+
+  const recent = login==='out' ? ''
+    : '<div class="pg-sec">最近投屏</div>'
+      + '<div class="bc-card" style="padding:0">'
+        + '<div class="bc-row"><span class="bc-video-cover" style="width:56px;height:38px"></span><div class="bc-row-tx"><div class="bc-row-t" style="font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+TITLE+'</div><div class="bc-row-s t12"><span class="bc-num">1080P60</span> · 客厅电视 · 2 小时前</div></div></div>'
+        + '<div class="bc-row"><span class="bc-video-cover" style="width:56px;height:38px"></span><div class="bc-row-tx"><div class="bc-row-t" style="font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">线性代数 · 第 12 讲：特征值与特征向量</div><div class="bc-row-s t12"><span class="bc-num">1080P</span> · 客厅电视 · 昨天</div></div></div>'
+      + '</div>';
+
+  return sb(true)
+    + '<div class="pg-wrap">'
+      + '<div class="pg-head"><div class="pg-h-t"><div class="pg-h1">投屏悬浮球</div></div><button class="bc-iconbtn" data-act="noop" aria-label="设置">'+ic('settings',20)+'</button></div>'
+      + '<div class="pg-scroll">'
+        + acc
+        + '<div class="pg-sec">电视设备 <button class="bc-btn is-ghost is-sm" data-act="noop" style="height:28px">重新搜索</button></div>'
+        + devBody
+        + '<div class="bc-card is-tight mt12 f ac g8" style="padding:12px 14px"><span class="c3">'+ic('link',18)+'</span><span class="t13 c2 f1">没复制链接？ 粘贴 B 站链接手动投屏</span><span class="c3">'+ic('chevR',16)+'</span></div>'
+        + (login==='out' ? '' :
+          '<div class="mt16"><button class="bc-card is-tight f ac g12" data-act="tryBall" style="width:100%;text-align:left;border:1px solid var(--bc-border-strong);cursor:pointer;padding:14px">'
+          + '<span style="color:var(--bc-accent-text)">'+ic('cast',24)+'</span>'
+          + '<span class="f1 minw0"><span class="t15 b6" style="display:block">去 B 站 试试悬浮球</span><span class="t12 c3" style="display:block;margin-top:3px">在播放页点悬浮球，一键投到 客厅电视</span></span>'
+          + '<span class="c3">'+ic('chevR',16)+'</span></button></div>')
+        + recent
+      + '</div>'
+    + '</div>';
+}
+
+function qrSvg(size){
+  const n=21, c=size/n;
+  let seed=20261224, p='';
+  function rnd(){ seed=(seed*1103515245+12345)&0x7fffffff; return seed/0x7fffffff; }
+  function isFinder(x,y){ return (x<8&&y<8)||(x>n-9&&y<8)||(x<8&&y>n-9); }
+  for(let y=0;y<n;y++){
+    for(let x=0;x<n;x++){
+      if(isFinder(x,y)) continue;
+      if(rnd()>0.5) p += 'M'+(x*c).toFixed(2)+' '+(y*c).toFixed(2)+'h'+c.toFixed(2)+'v'+c.toFixed(2)+'h-'+c.toFixed(2)+'z';
+    }
+  }
+  function finder(fx,fy){
+    return 'M'+(fx*c)+' '+(fy*c)+'h'+(7*c)+'v'+(7*c)+'h'+(-7*c)+'z'
+      + 'M'+((fx+1)*c)+' '+((fy+1)*c)+'h'+(5*c)+'v'+(5*c)+'h'+(-5*c)+'z'
+      + 'M'+((fx+2)*c)+' '+((fy+2)*c)+'h'+(3*c)+'v'+(3*c)+'h'+(-3*c)+'z';
+  }
+  p += finder(0,0)+finder(n-7,0)+finder(0,n-7);
+  return '<svg width="'+size+'" height="'+size+'" viewBox="0 0 '+size+' '+size+'" role="img" aria-label="B 站登录二维码（示意图）"><rect width="'+size+'" height="'+size+'" fill="var(--bc-pg-card)"/><path d="'+p+'" fill="var(--bc-pg-text-1)" fill-rule="evenodd"/></svg>';
+}
+
+function screenP9(v){
+  const phase = v.phase || 'pending';
+  const t = v.t==null ? 180 : v.t;
+  const C = 2*Math.PI*15;
+  const frac = clamp(t/180,0,1);
+  const ring = '<svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15" fill="none" stroke="var(--bc-pg-track)" stroke-width="3"/><circle cx="18" cy="18" r="15" fill="none" stroke="var(--bc-accent-ink)" stroke-width="3" stroke-linecap="round" stroke-dasharray="'+(C*frac).toFixed(1)+' '+C.toFixed(1)+'" transform="rotate(-90 18 18)"/></svg>';
+  const privacy = '<div class="bc-note mt16">'+ic('lock',14)+'<span>登录后仅在本机加密保存 Cookie，不写入日志、不随备份导出、不上传。</span></div>';
+
+  let body;
+  if(phase==='loading'){
+    /* 生成中：二维码位置为骨架块 */
+    body = '<div class="bc-card qr-card">'
+        + '<div class="qr-box"><div class="qr-skel" aria-hidden="true"><i class="f a"></i><i class="f b"></i><i class="f c"></i><i class="bar"></i></div></div>'
+        + '<div class="qr-hint">正在生成二维码…</div>'
+      + '</div>'
+      + '<div class="f g10 ac mt16" style="padding:0 2px"><span class="bc-spinner"></span><div class="f1"><div class="t13 c2">二维码有效期</div><div class="t12 c3 mt4">生成后 <span class="bc-num">180</span> 秒内有效，过期可一键刷新</div></div></div>'
+      + '<div class="mt16"><button class="bc-btn is-primary is-block" disabled>生成中…</button>'
+      + '<p class="bc-reason">'+ic('info',12)+'二维码生成后即可扫码登录</p></div>'
+      + privacy;
+  } else if(phase==='expired'){
+    /* 已过期：遮罩 + 刷新图标 + 主按钮「刷新二维码」 */
+    body = '<div class="bc-card qr-card">'
+        + '<div class="qr-box">'+qrSvg(176)
+          + '<div class="qr-mask"><span style="color:var(--bc-ov-text-1)">'+ic('refresh',24)+'</span><span class="t13 b6">二维码已过期</span></div>'
+        + '</div>'
+        + '<div class="qr-hint">二维码已过期，刷新后重新扫码</div>'
+      + '</div>'
+      + '<div class="f g10 ac mt16" style="padding:0 2px">'+ring
+        + '<div class="f1"><div class="t13 c2">二维码有效期</div><div class="t12 c3 mt4">已过期，点下方按钮刷新</div></div>'
+      + '</div>'
+      + '<div class="mt16"><button class="bc-btn is-primary is-block" data-act="qr-refresh">刷新二维码</button></div>'
+      + privacy;
+  } else if(phase==='ok'){
+    /* 登录成功：二维码卡片替换为成功块 */
+    body = '<div class="bc-card qr-card">'
+        + '<span class="ok-ring">'+ic('check',34)+'</span>'
+        + '<div class="t15 b6 mt12">登录成功</div>'
+        + '<div class="f g12 ac mt16"><span class="avatar">阿</span>'
+          + '<div class="minw0"><div class="f g8 ac"><span class="t15 b6">阿澈</span><span class="bc-pill is-member"><i></i>大会员</span></div>'
+          + '<div class="t12 c3 mt4">大会员 <span class="bc-num">2027-03</span> 到期</div></div></div>'
+        + '<div class="t13 c3 mt16">正在返回首页…</div>'
+      + '</div>'
+      + '<div class="bc-note mt16">'+ic('lock',14)+'<span>登录态已在本机加密保存，Cookie 不写入日志、不随备份导出。</span></div>';
+  } else {
+    const scanned = phase==='scanned';
+    body = '<div class="bc-card qr-card">'
+        + '<div class="qr-box">'+qrSvg(176)
+          + (scanned ? '<div class="qr-mask"><span class="bc-spinner"></span><span class="t13 b6">已扫描，请在手机上确认</span></div>' : '')
+        + '</div>'
+        + '<div class="qr-hint">'+(scanned ? '已扫码，请在 B 站 App 中确认登录' : '用 B 站 App 扫一扫')+'</div>'
+      + '</div>'
+      + '<div class="f g10 ac mt16" style="padding:0 2px">'
+        + ring
+        + '<div class="f1"><div class="t13 c2">二维码有效期</div><div class="t12 c3 mt4"><span class="bc-num">'+fmt(t)+'</span> 后失效，过期可一键刷新</div></div>'
+        + '<button class="bc-btn is-ghost is-sm" data-act="qr-refresh">刷新二维码</button>'
+      + '</div>'
+      + '<div class="mt16">'
+        + '<button class="bc-btn is-primary is-block" data-act="qr-scan"'+(scanned?' disabled':'')+'>'+(scanned?'已扫码，等待确认':'模拟扫码成功')+'</button>'
+      + '</div>'
+      + privacy;
+  }
+
+  return sb(true)
+    + '<div class="pg-wrap">'
+      + '<div class="pg-head"><button class="bc-iconbtn" data-act="p9-back" aria-label="返回">'+ic('chevL',20)+'</button><div class="pg-h-t"><div class="pg-h2">扫码登录</div></div></div>'
+      + '<div class="pg-scroll">'+body+'</div>'
+    + '</div>';
+}
+
+/* --- P10 设置 --- */
+function screenP10(){
+  function row(icon,name,val,extra){
+    return '<div class="bc-row"><span class="bc-row-ic">'+ic(icon,20)+'</span><div class="bc-row-tx"><div class="bc-row-t">'+name+'</div></div>'
+      + (val?'<span class="bc-row-end">'+val+'</span>':'')
+      + (extra||'<span class="c3">'+ic('chevR',16)+'</span>')+'</div>';
+  }
+  return sb(true)
+    + '<div class="pg-wrap">'
+      + '<div class="pg-head"><button class="bc-iconbtn" data-act="noop" aria-label="返回">'+ic('chevL',20)+'</button><div class="pg-h-t"><div class="pg-h2">设置</div></div></div>'
+      + '<div class="pg-scroll">'
+        + '<div class="pg-sec" style="margin-top:4px">账号</div>'
+        + '<div class="bc-card" style="padding:0"><div class="bc-row"><span class="avatar" style="width:36px;height:36px;font-size:13px">阿</span><div class="bc-row-tx"><div class="bc-row-t">阿澈</div><div class="bc-row-s">大会员 · <span class="bc-num">2027-03</span> 到期</div></div><span class="c3">'+ic('chevR',16)+'</span></div></div>'
+        + '<div class="pg-sec">投屏</div>'
+        + '<div class="bc-card" style="padding:0">'
+          + row('cast','默认清晰度','自动')
+          + row('tv','默认设备','客厅电视')
+          + row('search','手动输入设备 IP','')
+        + '</div>'
+        + '<div class="pg-sec">悬浮球</div>'
+        + '<div class="bc-card">'
+          + '<div class="bc-row" style="padding:12px 0 4px"><div class="bc-row-tx"><div class="bc-row-t">显示悬浮球</div><div class="bc-row-s">仅 B 站 App 处于前台时显示</div></div><button class="bc-switch" data-act="noop" aria-checked="true" aria-label="显示悬浮球"></button></div>'
+          + '<div class="p7-vol" style="height:44px;margin-top:6px">'
+            + '<span class="c3">'+ic('eye',18)+'</span>'
+            + '<div class="bc-slider" role="slider" aria-label="悬浮球不透明度" aria-valuemin="30" aria-valuemax="100" aria-valuenow="60"><div class="bc-slider__track"><div class="bc-slider__fill" style="width:43%"></div><div class="bc-slider__thumb" style="left:43%"></div></div></div>'
+            + '<span class="bc-num t13 c2" style="min-width:42px;text-align:right">60%</span>'
+          + '</div>'
+          + '<p class="t12 c3" style="margin:0 0 10px 2px">有效范围 <span class="bc-num">30%–100%</span>，低于 30% 视为不可见</p>'
+          + '<div class="bc-row" style="padding:12px 0;box-shadow:inset 0 1px 0 var(--bc-border)"><div class="bc-row-tx"><div class="bc-row-t">仅 B 站前台显示</div><div class="bc-row-s">离开 B 站 1 秒内隐藏</div></div><button class="bc-switch" data-act="noop" aria-checked="true" aria-label="仅 B 站前台显示"></button></div>'
+        + '</div>'
+        + '<div class="pg-sec">存储</div>'
+        + '<div class="bc-card" style="padding:0">'
+          + row('bug','清除缓存','12.4 MB')
+          + row('info','关于与免责声明','')
+          + row('bug','诊断信息','')
+          + row('chart','本地统计','')
+          + row('history','历史记录','')
+        + '</div>'
+      + '</div>'
+    + '</div>';
+}
+
+/* --- P11 关于 --- */
+function screenP11(){
+  return sb(true)
+    + '<div class="pg-wrap">'
+      + '<div class="pg-head"><button class="bc-iconbtn" data-act="noop" aria-label="返回">'+ic('chevL',20)+'</button><div class="pg-h-t"><div class="pg-h2">关于与免责声明</div></div></div>'
+      + '<div class="pg-scroll">'
+        + '<div class="bc-card tc" style="padding:22px 16px">'
+          + '<div class="splash-mark" style="width:52px;height:52px;margin:0 auto 10px">'+ic('cast',26)+'</div>'
+          + '<div class="t15 b6">投屏悬浮球</div>'
+          + '<div class="t12 c3 mt4"><span class="bc-num">v1.1.0</span>（build <span class="bc-num">20261224</span>）</div>'
+        + '</div>'
+        + '<div class="pg-sec">免责声明</div>'
+        + '<div class="bc-card"><p class="t13 c2" style="line-height:1.75">本工具为个人自用/学习研究的辅助投屏工具，使用你自己的 B 站账号访问公开接口，不修改官方 App，不绕过付费、版权与地区限制；账号 Cookie 仅在本机加密保存，不上传、不统计、不分享。请遵守 B 站用户协议与相关法律法规。</p></div>'
+        + '<div class="pg-sec">隐私说明</div>'
+        + '<div class="bc-card" style="padding:0">'
+          + '<div class="bc-row"><span class="bc-row-ic">'+ic('shield',20)+'</span><div class="bc-row-tx"><div class="bc-row-t">无自有服务器</div><div class="bc-row-s">不上传 Cookie、观看记录、设备信息与日志</div></div></div>'
+          + '<div class="bc-row"><span class="bc-row-ic">'+ic('lock',20)+'</span><div class="bc-row-tx"><div class="bc-row-t">本地加密存储</div><div class="bc-row-s">Cookie 走系统密钥库，日志脱敏为 <span class="bc-num">SESSDATA=***</span></div></div></div>'
+          + '<div class="bc-row"><span class="bc-row-ic">'+ic('info',20)+'</span><div class="bc-row-tx"><div class="bc-row-t">开源声明</div><div class="bc-row-s">仅使用 Android 系统能力与公开 Web 接口</div></div></div>'
+        + '</div>'
+        + '<p class="t12 c3 mt16" style="line-height:1.6">本工具仅限个人学习研究使用，不得分发、不得商用。遇到服务端拒绝时如实失败，不做任何规避。</p>'
+      + '</div>'
+    + '</div>';
+}
+
+/* --- P12 诊断 --- */
+function screenP12(){
+  const logs = [
+    '21:33:58 [session] create qn=116 device=客厅电视',
+    '21:33:59 [playurl] ok tracks=2 codec=avc',
+    '21:34:00 [remux] prepare 58%  rate=4.1MB/s',
+    '21:34:02 [dlna] SetAVTransportURI → 200',
+    '21:34:03 [state] PLAYING pos=12',
+    '21:34:07 [seek] target=1100 → 200 pos=1101',
+    '21:34:12 [http] GET /x/player/wbi/playurl?SESSDATA=*** 200',
+    '21:34:18 [state] PLAYING pos=754',
+    '21:34:20 [http] GET /x/player/wbi/playurl?SESSDATA=*** 200',
+    '21:34:26 [seek] target=1500 → timeout',
+    '21:34:27 [rollback] pos=750 reason=no_ack',
+    '21:34:31 [state] PLAYING pos=751'
+  ].join('\n');
+  return sb(true)
+    + '<div class="pg-wrap">'
+      + '<div class="pg-head"><button class="bc-iconbtn" data-act="noop" aria-label="返回">'+ic('chevL',20)+'</button><div class="pg-h-t"><div class="pg-h2">诊断信息</div></div><button class="bc-btn is-secondary is-sm" data-act="noop">'+ic('copy',16)+'复制</button></div>'
+      + '<div class="pg-scroll">'
+        + '<div class="bc-card is-tight">'
+          + '<div class="f jb ac"><span class="t13 c2">当前编码</span><span class="t13 b6"><span class="bc-num">AVC</span>（H.264）优先</span></div>'
+          + '<div class="f jb ac mt8"><span class="t13 c2">清晰度上限</span><span class="t13 b6"><span class="bc-num">1080P60</span></span></div>'
+          + '<div class="f jb ac mt8"><span class="t13 c2">本地中转端口</span><span class="t13 b6 bc-num">127.0.0.1:53214</span></div>'
+        + '</div>'
+        + '<div class="pg-sec">最近 <span class="bc-num">20</span> 条脱敏日志</div>'
+        + '<pre class="log">'+logs+'</pre>'
+        + '<div class="mt12"><button class="bc-btn is-secondary is-block" data-act="noop">'+ic('copy',18)+'一键复制（不含 Cookie）</button></div>'
+        + '<p class="t12 c3 mt12" style="line-height:1.6">日志仅保留在本地最近 20 条，Cookie、Token 与签名参数一律打码。</p>'
+      + '</div>'
+    + '</div>';
+}
+
+/* --- P13 历史 --- */
+function screenP13(v){
+  const empty = !!v.empty;
+  const items = [
+    [TITLE,'1080P60','客厅电视','2 小时前'],
+    ['线性代数 · 第 12 讲：特征值与特征向量','1080P','客厅电视','昨天'],
+    ['【公开课】操作系统 · 虚拟内存（上）','720P','卧室电视','12月21日'],
+    ['如何读懂一份 RFC：从 TCP 到 HTTP/2','1080P60','客厅电视','12月20日']
+  ].map(function(it){
+    return '<div class="bc-row"><span class="bc-video-cover" style="width:64px;height:44px"></span>'
+      + '<div class="bc-row-tx"><div class="bc-row-t" style="font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+it[0]+'</div>'
+      + '<div class="bc-row-s t12"><span class="bc-num">'+it[1]+'</span> · '+it[2]+' · '+it[3]+'</div></div>'
+      + '<button class="bc-btn is-secondary is-sm" data-act="noop">再投一次</button></div>';
+  }).join('');
+  return sb(true)
+    + '<div class="pg-wrap">'
+      + '<div class="pg-head"><button class="bc-iconbtn" data-act="noop" aria-label="返回">'+ic('chevL',20)+'</button><div class="pg-h-t"><div class="pg-h2">历史记录</div></div><button class="bc-btn is-ghost is-sm" data-act="noop">清空</button></div>'
+      + '<div class="pg-scroll">'
+        + (empty
+          ? '<div class="empty"><span class="c3">'+ic('history',32)+'</span><div class="t15 b6 mt12">还没有投屏记录</div><p class="t13 c2 mt8" style="line-height:1.6">在 B 站播放页点悬浮球，第一次投屏后会出现在这里。</p></div>'
+          : '<div class="bc-card" style="padding:0">'+items+'</div><p class="t12 c3 mt12" style="line-height:1.6">仅保留最近 <span class="bc-num">30</span> 条，数据只存在本机。</p>')
+      + '</div>'
+    + '</div>';
+}
+
+/* --- P14 本地统计 --- */
+function screenP14(){
+  function stat(label,sub){
+    return '<div class="bc-card stat"><div class="t12 c3">'+label+'</div><div class="stat-n bc-num">—</div><div class="t12 c3">'+sub+'</div></div>';
+  }
+  return sb(true)
+    + '<div class="pg-wrap">'
+      + '<div class="pg-head"><button class="bc-iconbtn" data-act="noop" aria-label="返回">'+ic('chevL',20)+'</button><div class="pg-h-t"><div class="pg-h2">本地统计</div></div></div>'
+      + '<div class="pg-scroll">'
+        + '<div class="stats">'+stat('投屏次数','近 7 天')+stat('起播成功率','电视端确认起播')+stat('平均起播耗时','点击 → 出画面')+'</div>'
+        + '<div class="bc-note mt16">'+ic('info',14)+'<span>统计仅在本机计算与展示，不上传任何数据。数值待有真实使用后填充，此处以「—」占位。</span></div>'
+        + '<div class="pg-sec">最近 7 天</div>'
+        + '<div class="bc-card"><div class="chart">'+[38,52,30,64,44,58,26].map(function(h){return '<span style="height:'+h+'%"></span>';}).join('')+'</div>'
+        + '<div class="f jb mt8 t12 c3"><span>12/18</span><span>12/24</span></div></div>'
+      + '</div>'
+    + '</div>';
+}
+
+/* ==================================================================
+   9. renderScreen —— Tab1 / Tab2 共用
+   ================================================================== */
+function renderScreen(v){
+  let surface='pg', inner='';
+  switch(v.k){
+    case 'P0': inner = screenP0(); break;
+    case 'P1': inner = screenP1(v); break;
+    case 'P2': inner = screenP2(v); break;
+    case 'P3': inner = screenP3(v); break;
+    case 'P9': inner = screenP9(v); break;
+    case 'P10': inner = screenP10(); break;
+    case 'P11': inner = screenP11(); break;
+    case 'P12': inner = screenP12(); break;
+    case 'P13': inner = screenP13(v); break;
+    case 'P14': inner = screenP14(); break;
+    case 'I': surface = (v.mock==='article') ? 'pg' : 'ov'; inner = screenI(v); break;
+    case 'SESS': surface='ov'; inner = screenSess(v); break;
+  }
+  return '<div class="scr '+surface+'">'+inner+'</div>';
+}
+
+function screenSess(v){
+  let h = mock();
+  if(v.ball && !v.sheet) h += ball(v.ball);
+  if(v.sheet==='p5') h += '<div class="bc-scrim"></div>' + p5(v);
+  if(v.sheet==='p6') h += '<div class="bc-scrim"></div>' + p6(v);
+  if(v.sheet==='p7') h += '<div class="bc-scrim"></div>' + p7(v);
+  if(v.mini) h += mini(v.sess);
+  if(v.stop) h += '<div class="bc-scrim" style="z-index:310"></div>' + stopSheet();
+  if(v.modal) h += '<div class="bc-scrim" style="z-index:310"></div>' + modalSheet(v.modal);
+  if(v.anim) h = h.replace('class="bc-sheet', 'class="bc-sheet is-enter');
+  if(v.notif) h += notif(v);
+  if(v.toast){
+    h += '<div class="bc-toast is-ok'+(v.toastFresh?' is-enter':'')+'" role="status">'+ic('check',16)+'<span>'+v.toast+'</span></div>';
+  }
+  h += sb(false);
+  return h;
+}
+
+/* ==================================================================
+   10. STATE MACHINE（Tab1 交互原型）
+   ================================================================== */
+const live = document.getElementById('live');
+
+const st = {
+  screen:'P1', agreed:false, perms:[false,false,false,false],
+  login:'out', qrPhase:'pending', qrT:180, dev:'none',
+  ball:'idle', mini:false, notif:false, stop:false, modal:null,
+  p5:{mode:'normal', q:'auto', device:'客厅电视'},
+  p6:{stage:0, fail:false},
+  sess:{st:'Idle', pos:754, dur:2702, vol:60, muted:false, q:'1080P60', locked:false, live:false, fails:0},
+  err:null, pgState:null, toast:null, toastAt:0, sheetAt:0,
+  failNext:false, rollbackTo:750, seekTarget:754, step:0, playingBefore:true
+};
+const drag = {active:false, kind:null, val:0, el:null, rect:null};
+let seekTimer=null, toastTimer=null, p6Timer=null, ballTimer=null, qrTimer=null;
+const now = function(){ return Date.now(); };
+const fresh = function(t){ return t && (now()-t) < 220; };
+const freshA = function(t){ return t && (now()-t) < 80; };
+
+function view(){
+  const s = st;
+  switch(s.screen){
+    case 'P1': return {k:'P1', agreed:s.agreed};
+    case 'P2': return {k:'P2', perms:s.perms};
+    case 'P3': return {k:'P3', login:s.login, dev:s.dev};
+    case 'P9': return {k:'P9', phase:s.qrPhase, t:s.qrT};
+    case 'BILI': return {k:'SESS', ball:s.ball, mini:s.mini, sess:s.sess, toast:s.toast, toastFresh:fresh(s.toastAt), modal:s.modal};
+    case 'P5': return {k:'SESS', ball:'idle', sheet:'p5', p5:s.p5, login:s.login, sess:s.sess, modal:s.modal, anim:freshA(s.sheetAt)};
+    case 'P6': return {k:'SESS', ball:'loading', sheet:'p6', p6:s.p6, sess:s.sess, modal:s.modal, anim:freshA(s.sheetAt)};
+    case 'P7': return {k:'SESS', ball:(s.ball==='error'?'error':'casting'), sheet:'p7', sess:s.sess, pgState:s.pgState, err:s.err,
+      toast:s.toast, toastFresh:fresh(s.toastAt), notif:s.notif, stop:s.stop, modal:s.modal, anim:freshA(s.sheetAt)};
+  }
+}
+
+function paint(){
+  if(drag.active) return;
+  live.innerHTML = renderScreen(view());
+  updateChrome();
+}
+
+/* ---- 进度同步（1s tick，只改节点不重绘） ---- */
+function syncProgress(){
+  const s = st.sess, p = pctOf(s.pos, s.dur);
+  const set = function(sel, fn){ const el = live.querySelector(sel); if(el) fn(el); };
+  set('[data-pg="fill"]', function(e){ e.style.width = p.toFixed(2)+'%'; });
+  set('[data-pg="thumb"]', function(e){ e.style.left = p.toFixed(2)+'%'; });
+  set('[data-pg="cur"]', function(e){ e.textContent = fmt(s.pos); });
+  set('[data-pg="mfill"]', function(e){ e.style.width = p.toFixed(2)+'%'; });
+  set('[data-pg="mtime"]', function(e){ e.textContent = fmt(s.pos); });
+  set('[data-pg="nfill"]', function(e){ e.style.width = p.toFixed(2)+'%'; });
+  set('[data-pg="ntime"]', function(e){ e.textContent = fmt(s.pos)+' / '+fmt(s.dur); });
+}
+
+function canSeek(){
+  const s = st.sess;
+  if(st.screen !== 'P7') return false;
+  if(s.locked || s.live) return false;
+  if(s.st==='Seeking' || s.st==='Disconnected' || s.st==='Reconnecting' || s.st==='Ended') return false;
+  return true;
+}
+
+/* ---- 拖动：Pointer Events + setPointerCapture ---- */
+function onDragMove(e){
+  if(!drag.active) return;
+  const r = drag.rect;
+  const ratio = clamp((e.clientX - r.left) / r.width, 0, 1);
+  if(drag.kind==='seek'){
+    const s = st.sess;
+    drag.val = Math.round(ratio * s.dur);
+    const p = ratio*100;
+    const box = drag.el.closest('.bc-progress');
+    if(box) box.setAttribute('data-state','dragging');
+    const f = drag.el.querySelector('[data-pg="fill"]'); if(f) f.style.width = p.toFixed(2)+'%';
+    const t = drag.el.querySelector('[data-pg="thumb"]'); if(t) t.style.left = p.toFixed(2)+'%';
+    const box2 = drag.el.closest('.bc-progress');
+    const c = box2 ? box2.querySelector('[data-pg="cur"]') : null; if(c) c.textContent = fmt(drag.val);
+    const b = drag.el.querySelector('[data-pg="bubble"]');
+    if(b){ b.textContent = '→ '+fmt(drag.val); b.style.left = clamp(p,10,90).toFixed(2)+'%'; }
+  } else {
+    const val = Math.round(ratio*100);
+    drag.val = val;
+    const f = drag.el.querySelector('[data-pg="vfill"]'); if(f) f.style.width = val+'%';
+    const t = drag.el.querySelector('[data-pg="vthumb"]'); if(t) t.style.left = val+'%';
+    const v = live.querySelector('[data-pg="vval"]'); if(v) v.textContent = val+'%';
+  }
+}
+function onDragEnd(){
+  if(!drag.active) return;
+  const el = drag.el, kind = drag.kind, val = drag.val;
+  el.removeEventListener('pointermove', onDragMove);
+  el.removeEventListener('pointerup', onDragEnd);
+  el.removeEventListener('pointercancel', onDragEnd);
+  drag.active = false; drag.kind = null;
+  if(kind==='seek'){
+    if(!canSeek()){ paint(); return; }
+    commitSeek(val);
+  } else {
+    el.classList.remove('is-drag');
+    st.sess.vol = val;
+    st.sess.muted = (val===0);
+    paint();
+  }
+}
+live.addEventListener('pointerdown', function(e){
+  const el = e.target.closest('[data-drag]');
+  if(!el) return;
+  const kind = el.dataset.drag;
+  if(kind==='seek' && !canSeek()) return;
+  if(kind==='vol' && (st.sess.st==='Disconnected'||st.sess.st==='Reconnecting'||st.sess.st==='Ended')) return;
+  drag.active = true; drag.kind = kind; drag.el = el; drag.rect = el.getBoundingClientRect();
+  try{ el.setPointerCapture(e.pointerId); }catch(err){}
+  if(kind==='vol') el.classList.add('is-drag');
+  onDragMove(e);
+  el.addEventListener('pointermove', onDragMove);
+  el.addEventListener('pointerup', onDragEnd);
+  el.addEventListener('pointercancel', onDragEnd);
+  e.preventDefault();
+});
+
+/* ---- seek 提交 ---- */
+function commitSeek(target){
+  const s = st.sess;
+  st.playingBefore = (s.st==='Playing');
+  s.st = 'Seeking'; st.pgState = 'seeking'; st.err = null; st.seekTarget = target; st.toast = null;
+  paint();
+  clearTimeout(seekTimer);
+  seekTimer = setTimeout(function(){
+    if(s.st !== 'Seeking') return;
+    if(st.failNext){
+      st.failNext = false; s.fails++;
+      s.st = st.playingBefore ? 'Playing' : 'Paused';
+      s.pos = st.rollbackTo;
+      if(s.fails >= 2){
+        s.locked = true; st.pgState = 'locked';
+        st.err = {kind:'warn', title:'该内容暂不支持跳转', body:'可以试试「快退 / 快进 10 秒」', acts:[{l:'知道了',a:'err-ok'}]};
+      } else {
+        st.pgState = 'rollback';
+        st.err = {kind:'warn', title:'电视无响应', body:'已恢复到 '+fmt(s.pos), acts:[{l:'重试',a:'err-retry'},{l:'知道了',a:'err-ok'}]};
+      }
+      paint();
+    } else {
+      s.pos = Math.min(s.dur, target + 1);
+      s.st = st.playingBefore ? 'Playing' : 'Paused';
+      st.pgState = 'success';
+      st.toast = '已跳转到 '+fmt(s.pos); st.toastAt = now();
+      paint();
+      setTimeout(function(){ if(st.pgState==='success'){ st.pgState=null; paint(); } }, 260);
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(function(){ st.toast = null; st.pgState = null; paint(); }, 1500);
+    }
+  }, 800);
+}
+
+/* ---- P6 阶段推进 ---- */
+function runP6(){
+  clearTimeout(p6Timer);
+  st.screen = 'P6'; st.p6 = {stage:0, fail:false}; st.ball = 'loading';
+  st.sess.st = 'Preparing'; st.sheetAt = now();
+  paint();
+  const durs = [1000, 1400, 900, 900];
+  let i = 0;
+  (function next(){
+    p6Timer = setTimeout(function(){
+      if(st.screen !== 'P6') return;
+      i++;
+      if(i >= 4){ startSession(); return; }
+      st.p6.stage = i; paint(); next();
+    }, durs[i]);
+  })();
+}
+function startSession(){
+  const s = st.sess;
+  s.st = 'Playing'; s.pos = 754; s.locked = false; s.live = false; s.fails = 0;
+  st.ball = 'casting'; st.screen = 'P7'; st.sheetAt = now(); st.err = null; st.pgState = null;
+  paint();
+}
+
+/* ---- 弹层 ---- */
+function modalSheet(m){
+  return '<div class="bc-sheet is-modal" role="dialog" aria-label="'+m.t+'">'
+    + '<div class="bc-sheet__handle"></div>'
+    + '<div style="padding:4px 2px 0">'
+      + '<div class="bc-sheet__title" style="font-size:18px">'+m.t+'</div>'
+      + '<p style="margin-top:8px;font-size:14px;line-height:1.55;color:var(--bc-ov-text-2)">'+m.b+'</p>'
+      + '<div class="f g8 mt16"><button class="bc-btn is-ghost" data-act="modal-close">'+m.s+'</button><button class="bc-btn is-primary f1" data-act="'+m.pAct+'">'+m.p+'</button></div>'
+    + '</div></div>';
+}
+
+/* ---- 动作分发 ---- */
+function act(a, v){
+  const s = st, S = s.sess;
+  switch(a){
+    case 'agree': s.agreed = !s.agreed; paint(); break;
+    case 'consent':
+      if(!s.agreed) return;
+      s.screen = 'P2'; s.step = 1; paint(); break;
+    case 'perm': s.perms[+v] = true; paint(); break;
+    case 'p2-later':
+    case 'p2-next':
+      s.screen = 'P3'; s.login = 'out'; s.dev = 'none'; s.step = 2; paint(); break;
+    case 'to-login':
+      s.screen = 'P9'; s.qrPhase = 'pending'; s.qrT = 180; s.modal = null; s.step = 3; paint(); break;
+    case 'qr-scan':
+      if(s.qrPhase==='scanned' || s.qrPhase==='expired' || s.qrPhase==='loading') return;
+      s.qrPhase = 'scanned'; paint();
+      setTimeout(function(){
+        s.login = 'vip'; s.dev = 'ok'; s.screen = 'P3'; s.step = 4;
+        clearInterval(qrTimer); qrTimer = null; paint();
+      }, 800);
+      break;
+    case 'qr-refresh': s.qrPhase = 'pending'; s.qrT = 180; paint(); break;
+    case 'p9-back': s.screen = 'P3'; s.step = 2; paint(); break;
+    case 'tryBall':
+      s.screen = 'BILI'; s.ball = 'idle'; s.mini = false; s.step = 5; paint(); break;
+    case 'ball':
+      if(s.ball === 'casting'){ s.screen = 'P7'; s.sheetAt = now(); s.stop = false; s.step = 16; paint(); }
+      else if(s.ball === 'error'){ s.screen = 'P7'; s.sheetAt = now(); s.step = 16; paint(); }
+      else if(s.ball === 'idle'){
+        s.ball = 'loading'; S.st = 'Resolving'; s.step = 6; paint();
+        clearTimeout(ballTimer);
+        ballTimer = setTimeout(function(){
+          if(s.screen !== 'BILI' || s.ball !== 'loading') return;
+          s.screen = 'P5'; s.ball = 'idle'; S.st = 'Idle';
+          s.p5 = {mode:'normal', q:'auto', device:'客厅电视'}; s.sheetAt = now(); s.step = 7; paint();
+        }, 900);
+      }
+      break;
+    case 'p5-close': s.screen = 'BILI'; s.ball = 'idle'; s.step = 5; paint(); break;
+    case 'p5-empty': s.p5.mode = 'empty'; paint(); break;
+    case 'p5-paste': s.p5.mode = 'normal'; paint(); break;
+    case 'q': {
+      const op = QOPTS.find(function(x){ return x.id===v; });
+      if(op && op.vip && s.login !== 'vip') return;
+      s.p5.q = v; s.step = 8; paint(); break;
+    }
+    case 'dev': s.p5.device = v; s.step = 8; paint(); break;
+    case 'start':
+      if(s.login === 'out'){
+        s.modal = {t:'需要先登录', b:'登录后才能获取你自己的清晰度权益（大会员可到 1080P60）。', p:'去登录', pAct:'to-login', s:'取消'};
+        paint(); return;
+      }
+      s.modal = null; s.step = 9; runP6(); break;
+    case 'p6-cancel': clearTimeout(p6Timer); s.screen = 'P5'; s.ball = 'idle'; s.sheetAt = now(); S.st = 'Idle'; s.step = 7; paint(); break;
+    case 'p6-retry': s.step = 9; runP6(); break;
+    case 'p6-720': clearTimeout(p6Timer); s.p5.q = '64'; s.screen = 'P5'; s.ball = 'idle'; s.sheetAt = now(); S.st = 'Idle'; paint(); break;
+    case 'toggle':
+      if(S.st==='Ended'){ S.pos = 0; S.st = 'Playing'; paint(); break; }
+      if(S.st==='Disconnected'||S.st==='Reconnecting'||S.st==='Seeking') return;
+      S.st = (S.st==='Playing') ? 'Paused' : 'Playing';
+      paint();
+      setTimeout(function(){ paint(); }, 120);
+      break;
+    case 'rew':
+    case 'fwd':
+      if(S.st==='Ended'||S.st==='Disconnected'||S.st==='Reconnecting'||S.st==='Seeking'||S.locked||S.live) return;
+      S.pos = clamp(S.pos + (a==='fwd' ? 10 : -10), 0, S.dur);
+      paint(); break;
+    case 'mute':
+      if(S.muted){ S.muted = false; if(S.vol===0) S.vol = 60; }
+      else { S.muted = true; S.mutedFrom = S.vol; }
+      paint(); break;
+    case 'min':
+      if(S.st==='Disconnected'||S.st==='Reconnecting'||S.st==='Ended') return;
+      s.screen = 'BILI'; s.mini = true; s.notif = false; s.step = 14; paint(); break;
+    case 'restore': s.screen = 'P7'; s.mini = false; s.sheetAt = now(); s.step = 16; paint(); break;
+    case 'mini-pause':
+      if(S.st==='Playing'||S.st==='Paused'){ S.st = (S.st==='Playing') ? 'Paused' : 'Playing'; paint(); }
+      break;
+    case 'close7': s.screen = 'BILI'; s.mini = false; s.ball = 'casting'; s.step = 15; paint(); break;
+    case 'notif': s.notif = true; paint(); break;
+    case 'notif-close': s.notif = false; paint(); break;
+    case 'notif-play': act('toggle'); break;
+    case 'notif-rew': act('rew'); break;
+    case 'notif-fwd': act('fwd'); break;
+    case 'notif-stop': s.notif = false; s.stop = true; paint(); break;
+    case 'stop-open': s.stop = true; paint(); break;
+    case 'stop-no': s.stop = false; paint(); break;
+    case 'stop-yes':
+      s.stop = false; s.notif = false; s.mini = false; s.err = null; s.pgState = null;
+      s.screen = 'BILI'; s.ball = 'idle'; s.step = 17;
+      S.st = 'Idle'; S.pos = 754; S.locked = false; S.live = false; S.fails = 0;
+      s.toast = '已停止'; s.toastAt = now(); paint();
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(function(){ s.toast = null; paint(); }, 1600);
+      break;
+    case 'err-retry':
+      s.err = null; s.pgState = null; commitSeek(s.seekTarget); break;
+    case 'err-ok': s.err = null; s.pgState = null; paint(); break;
+    case 'reconnect':
+      s.err = null; s.pgState = null; S.st = 'Reconnecting'; paint();
+      setTimeout(function(){
+        if(S.st !== 'Reconnecting') return;
+        S.st = s.playingBefore ? 'Playing' : 'Paused';
+        paint();
+      }, 800);
+      break;
+    case 'recast': s.screen = 'P5'; s.ball = 'idle'; s.sheetAt = now(); S.st = 'Idle'; paint(); break;
+    case 'replay-again': S.pos = 0; S.st = 'Playing'; s.err = null; paint(); break;
+    case 'next-ep': S.pos = 0; S.st = 'Playing'; s.err = null; s.toast = '已切换到下一集'; s.toastAt = now(); paint(); break;
+    case 'modal-close': s.modal = null; paint(); break;
+
+    /* --- 控制台分支 --- */
+    case 'c-replay': gotoStep(0); break;
+    case 'c-failseek':
+      ensureSession(); s.failNext = true; S.pos = 750; S.locked = false; s.err = null; s.pgState = null;
+      s.toast = null; paint(); break;
+    case 'c-failtwice':
+      ensureSession(); S.fails = 2; S.locked = true; s.pgState = 'locked';
+      s.err = {kind:'warn', title:'该内容暂不支持跳转', body:'可以试试「快退 / 快进 10 秒」', acts:[{l:'知道了',a:'err-ok'}]};
+      paint(); break;
+    case 'c-live':
+      ensureSession(); S.live = true; S.locked = false; S.pos = 754; s.err = null; s.pgState = null; paint(); break;
+    case 'c-drop':
+      ensureSession(); S.st = 'Disconnected'; s.pgState = 'offline'; s.err = null; s.ball = 'error'; paint(); break;
+    case 'c-reconn':
+      ensureSession(); if(S.st==='Disconnected'){ act('reconnect'); } break;
+    case 'c-end':
+      ensureSession(); S.st = 'Ended'; S.pos = S.dur; s.pgState = null; s.err = null; paint(); break;
+    case 'c-notif': ensureSession(); s.notif = !s.notif; paint(); break;
+    case 'c-ident':
+      s.login = s.login==='vip' ? 'novip' : s.login==='novip' ? 'out' : 'vip';
+      if(s.login !== 'vip' && (s.p5.q==='116'||s.p5.q==='112')) s.p5.q = 'auto';
+      paint(); break;
+    case 'c-reset': gotoStep(0); break;
+    case 'c-qrexpire':
+      s.screen = 'P9'; s.login = 'out'; s.qrPhase = 'expired'; s.qrT = 0; s.modal = null; s.step = 3; paint(); break;
+    default: break;
+  }
+}
+function ensureSession(){
+  const s = st, S = s.sess;
+  if(S.st==='Idle' || S.st==='Ended'){
+    S.st = 'Playing'; S.pos = 754; S.locked = false; S.live = false; S.fails = 0;
+  }
+  if(s.screen !== 'P7'){ s.screen = 'P7'; s.ball = 'casting'; s.mini = false; s.notif = false; s.stop = false; s.sheetAt = now(); }
+  s.pgState = null; s.err = null; s.toast = null;
+}
+
+/* ---- 18 步演示脚本（第三项 = 所在画板屏号） ---- */
+const STEPS = [
+  ['免责声明','M1-01','P1'],
+  ['权限引导','M1-02 ~ M1-07','P2'],
+  ['首页 · 未登录','M4-02 / M6-02','P3'],
+  ['扫码登录','M4-01','P9'],
+  ['首页 · 已登录大会员','M4-02','P3'],
+  ['进入 B 站 · 空闲球','M2-01 ~ M2-03','P4'],
+  ['点球 → 识别中','M2-05 / M3-02','P4'],
+  ['投屏面板 P5','M3-02 / M5-02','P5'],
+  ['选清晰度 / 选设备','M5-02 / M6-04','P5'],
+  ['开始投屏 · 四阶段','M7-01 / M7-02','P6'],
+  ['控制面板 · 播放中','M8-01 / M8-02','P7-1'],
+  ['拖动进度 seek','M8-03 / M8-05','P7-3'],
+  ['快退 / 快进 10 秒','M8-04','P7-4'],
+  ['音量与静音','M8-07','P7-7'],
+  ['最小化为悬浮小条','M8-10','P7-9'],
+  ['收起 → Casting 球','M2-09','P4'],
+  ['再点球直进控制面板','M2-09','P4→P7-1'],
+  ['停止投屏','M8-08','P4']
+];
+
+function gotoStep(i){
+  clearTimeout(seekTimer); clearTimeout(toastTimer); clearTimeout(p6Timer); clearTimeout(ballTimer);
+  clearInterval(qrTimer); qrTimer = null;
+  drag.active = false;
+  const s = st, S = s.sess;
+  s.notif = false; s.stop = false; s.mini = false; s.modal = null;
+  s.err = null; s.pgState = null; s.toast = null; s.failNext = false;
+  s.ball = 'idle'; s.step = i; s.agreed = (i > 0);
+  if(i > 1) s.perms = [true,true,true,true];
+  S.st = 'Idle'; S.pos = 754; S.locked = false; S.live = false; S.fails = 0; S.muted = false; S.vol = 60;
+  S.q = '1080P60';
+  switch(i){
+    case 0: s.screen='P1'; s.agreed=false; break;
+    case 1: s.screen='P2'; s.perms=[false,false,false,false]; break;
+    case 2: s.screen='P3'; s.login='out'; s.dev='none'; break;
+    case 3: s.screen='P9'; s.qrPhase='pending'; s.qrT=180; break;
+    case 4: s.screen='P3'; s.login='vip'; s.dev='ok'; break;
+    case 5: s.screen='BILI'; s.ball='idle'; break;
+    case 6: s.screen='BILI'; s.ball='loading'; S.st='Resolving'; paint();
+      ballTimer = setTimeout(function(){
+        if(st.screen!=='BILI'||st.ball!=='loading') return;
+        s.screen='P5'; s.ball='idle'; S.st='Idle'; s.p5={mode:'normal',q:'auto',device:'客厅电视'};
+        s.sheetAt=now(); s.step=7; paint();
+      }, 900);
+      break;
+    case 7: case 8: s.screen='P5'; s.login='vip'; s.p5={mode:'normal',q:'auto',device:'客厅电视'}; s.sheetAt=now(); break;
+    case 9: paint(); runP6(); return;
+    case 10: case 11: case 12: case 13:
+      s.login='vip'; s.screen='P7'; S.st='Playing'; S.pos=754; s.ball='casting'; s.sheetAt=now(); break;
+    case 14: s.login='vip'; s.screen='BILI'; s.mini=true; s.ball='casting'; S.st='Playing'; S.pos=754; break;
+    case 15: s.login='vip'; s.screen='BILI'; s.ball='casting'; s.mini=false; S.st='Playing'; S.pos=754; break;
+    case 16: s.login='vip'; s.screen='P7'; s.ball='casting'; S.st='Playing'; S.pos=754; s.sheetAt=now(); break;
+    case 17: s.login='vip'; s.screen='P7'; s.ball='casting'; S.st='Playing'; S.pos=754; s.stop=true; s.sheetAt=now(); break;
+  }
+  paint();
+}
+
+/* ---- 控制台 + 读数 ---- */
+const ACC = {
+  Idle:{t:'M8-08', b:'停止后 ≤1 秒生效：电视停止播放、通知栏控制消失、悬浮球回空闲；再次投屏不需重走权限引导。'},
+  Resolving:{t:'M3-02 / M2-05', b:'本地解析 ≤1.5 秒；点球后球变 Loading（≤200ms 切换），识别成功再展开面板。'},
+  Preparing:{t:'M7-01 / M7-02', b:'四阶段步骤条 + 预计剩余秒数，不出现「无反馈超过 2 秒」；任意阶段可取消，取消 ≤1 秒生效。'},
+  Playing:{t:'M8-02 / M8-01', b:'进度刷新周期 1–2 秒，单次刷新失败不倒退不跳 0；播放/暂停 ≤1 秒电视端生效，先乐观态再收敛。'},
+  Paused:{t:'M8-01 / M8-10', b:'暂停态顶栏文案切换为「已暂停」；470dp 内一屏不滚动即可完成「拖进度 / 暂停 / 音量 / 停止」。'},
+  Seeking:{t:'M8-03 / NF-30', b:'松手才提交，一次拖动仅 1 次 seek；≤2 秒电视端跳转生效，进度误差 ≤±2 秒，成功后轻提示。'},
+  Reconnecting:{t:'M8-11 / NF-37', b:'断连期间控制按钮置灰；重连成功后 ≤3 秒恢复进度同步，进度与断连前一致（±2 秒）。'},
+  Disconnected:{t:'M9-17 / M8-11', b:'「连接已断开」+「电视可能已停止播放」+ [重连][重新投屏]；判定 ≤5 秒，期间所有控制置灰。'},
+  Ended:{t:'M8-15', b:'播放结束 → 「播放结束」+ [重新播放][下一集]，进度条走到末尾，控制按钮置灰。'}
+};
+const CButtons = [
+  ['c-replay','重播主线','↺'],
+  ['c-failseek','seek 失败回滚',''],
+  ['c-failtwice','连续 2 次失败',''],
+  ['c-live','不可 seek 内容（直播）',''],
+  ['c-drop','模拟连接断开',''],
+  ['c-reconn','重连',''],
+  ['c-end','播放结束',''],
+  ['c-notif','显示通知栏',''],
+  ['c-ident','切换未登录 · 非大会员',''],
+  ['c-qrexpire','二维码过期',''],
+  ['c-reset','重置','']
+];
+function buildConsole(){
+  const el = document.getElementById('console');
+  el.innerHTML = CButtons.map(function(b){
+    return '<button class="cbtn" data-act="'+b[0]+'"><span class="cbtn-dot"></span><span>'+b[1]+'</span><em>'+b[2]+'</em></button>';
+  }).join('')
+  + '<div class="readout" id="readout"><i></i><b id="roState">Idle</b><span>会话状态机</span></div>'
+  + '<div class="acc" id="accCard"><b>M8-08</b><span id="accBody"></span></div>';
+}
+function updateChrome(){
+  const s = st.sess.st;
+  const ro = document.getElementById('readout');
+  if(ro){
+    document.getElementById('roState').textContent = s;
+    ro.classList.toggle('is-live', s==='Playing'||s==='Preparing'||s==='Seeking'||s==='Resolving');
+    ro.classList.toggle('is-bad', s==='Disconnected'||s==='Ended');
+  }
+  const acc = ACC[s] || ACC.Idle;
+  const card = document.getElementById('accCard');
+  if(card){ card.querySelector('b').textContent = acc.t; document.getElementById('accBody').textContent = acc.b; }
+  const on = document.getElementById('console');
+  if(on){
+    on.querySelector('[data-act="c-live"]').classList.toggle('is-on', st.sess.live);
+    on.querySelector('[data-act="c-notif"]').classList.toggle('is-on', st.notif);
+    on.querySelector('[data-act="c-ident"]').classList.toggle('is-on', st.login !== 'vip');
+    on.querySelector('[data-act="c-failseek"]').classList.toggle('is-on', st.failNext);
+  }
+  document.querySelectorAll('.step').forEach(function(b){
+    b.setAttribute('aria-current', (+b.dataset.step === st.step) ? 'true' : 'false');
+  });
+}
+function buildSteps(){
+  const el = document.getElementById('scriptList');
+  el.innerHTML = STEPS.map(function(s,i){
+    return '<button class="step" data-step="'+i+'" aria-current="false"><span class="step-n">'+pad(i+1)+'</span><span class="step-t">'+s[0]+'<span class="step-prd"><em class="step-scr">'+s[2]+'</em>'+s[1]+'</span></span></button>';
+  }).join('');
+  document.getElementById('stepCount').textContent = STEPS.length + ' 步';
+}
+
+/* ---- 事件绑定 ---- */
+live.addEventListener('click', function(e){
+  const t = e.target.closest('[data-act]');
+  if(!t) return;
+  act(t.dataset.act, t.dataset.v || null);
+});
+document.getElementById('scriptList').addEventListener('click', function(e){
+  const b = e.target.closest('.step');
+  if(b) gotoStep(+b.dataset.step);
+});
+document.getElementById('console').addEventListener('click', function(e){
+  const b = e.target.closest('[data-act]');
+  if(b) act(b.dataset.act, null);
+});
+
+/* ---- 1s tick ---- */
+setInterval(function(){
+  if(st.screen === 'P9' && st.qrPhase === 'pending' && st.qrT > 0){
+    st.qrT--;
+    if(st.qrT <= 0){ st.qrT = 0; st.qrPhase = 'expired'; }
+    paint();
+  }
+  if(st.sess.st === 'Playing' && !drag.active){
+    st.sess.pos = Math.min(st.sess.dur, st.sess.pos + 1);
+    if(st.sess.pos >= st.sess.dur){ st.sess.st = 'Ended'; paint(); return; }
+    syncProgress();
+  }
+}, 1000);
+
+/* ==================================================================
+   11. GALLERY（全部画板，与 Tab1 同一套 render）
+   ================================================================== */
+function S(over){
+  const base = {st:'Playing', pos:754, dur:2702, vol:60, muted:false, q:'1080P60', locked:false, live:false, fails:0};
+  return Object.assign(base, over || {});
+}
+const GALLERY = [
+  {g:'A 首次引导', s:'A 首次引导', d:'启动 → 免责声明 → 权限引导', items:[
+    {id:'P0', name:'启动页', prd:'M1-01', note:'权限 / 登录态检查，随后跳转首页或引导', v:{k:'P0'}},
+    {id:'P1', name:'免责声明', prd:'M1-01', note:'未勾选：主按钮禁用 + 原因文案；勾选后可点「我已了解并同意」', v:{k:'P1', agreed:false}},
+    {id:'P2', name:'权限引导 · 0/4', prd:'M1-02~M1-07', note:'4 项权限均为「未开启」，继续按钮下带降级原因', v:{k:'P2', perms:[false,false,false,false]}},
+    {id:'P2', name:'权限引导 · 2/4', prd:'M1-02~M1-07', note:'悬浮窗 + 通知已开启：状态胶囊变「已开启」，按钮变「已完成」', v:{k:'P2', perms:[true,true,false,false]}}
+  ]},
+  {g:'B 账号', s:'B 账号', d:'扫码登录五态 + 未登录拦截', items:[
+    {id:'P9', name:'扫码登录 · 生成中', prd:'M4-01', note:'二维码位置为骨架块 + 「正在生成二维码…」，主按钮置灰并给原因', v:{k:'P9', phase:'loading'}},
+    {id:'P9', name:'扫码登录 · 待扫码', prd:'M4-01', note:'二维码 180s 倒计时环，过期可一键刷新', v:{k:'P9', phase:'pending', t:180}},
+    {id:'P9', name:'扫码登录 · 已扫待确认', prd:'M4-01', note:'二维码被遮罩 + 「已扫描，请在手机上确认」，≤3 秒刷新登录态', v:{k:'P9', phase:'scanned', t:132}},
+    {id:'P9', name:'扫码登录 · 已过期', prd:'M4-01', note:'二维码盖遮罩 + 刷新图标 + 「二维码已过期」，主按钮「刷新二维码」回到待扫码', v:{k:'P9', phase:'expired', t:0}},
+    {id:'P9', name:'扫码登录 · 登录成功', prd:'M4-01 / M4-02', note:'二维码卡片换成功块：青绿对勾圆 + 「登录成功」+ 头像「阿」+「阿澈 · 大会员」+ 「正在返回首页…」', v:{k:'P9', phase:'ok'}},
+    {id:'P5', name:'未登录拦截弹层', prd:'M4-06', note:'投屏面板上叠确认弹层：「需要先登录」/「登录后才能获取你自己的清晰度权益（大会员可到 1080P60）。」/ [去登录][取消]', v:{k:'SESS', ball:'idle', sheet:'p5', login:'out', p5:{mode:'normal', q:'auto', device:'客厅电视'}, sess:S({st:'Idle'}), modal:{t:'需要先登录', b:'登录后才能获取你自己的清晰度权益（大会员可到 1080P60）。', p:'去登录', pAct:'to-login', s:'取消'}}},
+    {id:'P3', name:'首页 · 未登录 + 无设备空态', prd:'M4-02 / M9-02', note:'账号卡「去登录」；设备区走「没搜到电视」空态 + 原因 + 两个动作', v:{k:'P3', login:'out', dev:'none'}}
+  ]},
+  {g:'C 首页', s:'C 首页', d:'已登录 / 非大会员两种首页', items:[
+    {id:'P3', name:'首页 · 已登录 · 大会员', prd:'M4-02 / M6-04', note:'昵称 + 大会员徽标 + 到期时间；客厅电视已连接；最近投屏 2 条', v:{k:'P3', login:'vip', dev:'ok'}},
+    {id:'P3', name:'首页 · 非大会员 + 搜索中', prd:'M4-07 / M6-02', note:'非大会员：清晰度上限 1080P；设备区为搜索骨架 + 「正在搜索电视…」', v:{k:'P3', login:'novip', dev:'searching'}}
+  ]},
+  {g:'D 悬浮球与投屏', s:'D 悬浮球与投屏', d:'悬浮球四态 + 投屏面板', items:[
+    {id:'P4', name:'空闲球（叠 B 站播放页）', prd:'M2-02 / M2-03', note:'56dp 球、opacity .6、右侧中部；底图含底部播放控制条，不被遮挡', v:{k:'SESS', ball:'idle', sess:S()}},
+    {id:'P4', name:'Loading 识别中', prd:'M2-05 / M3-02', note:'点击后 ≤200ms 球变环形 spinner（270° 弧，900ms 线性旋转）', v:{k:'SESS', ball:'loading', sess:S({st:'Resolving'})}},
+    {id:'P4', name:'Casting 投屏中球', prd:'M2-05 / M2-09', note:'1.5dp 青环 + 青图标 + 右上 10dp 角标（不是整球变青）', v:{k:'SESS', ball:'casting', sess:S()}},
+    {id:'P4', name:'异常感叹号球', prd:'M2-05 / M9-17', note:'16dp 警告角标 + 「!」，点击进面板看原因', v:{k:'SESS', ball:'error', sess:S({st:'Disconnected'})}},
+    {id:'P5', name:'投屏面板 · 正常态', prd:'M3-02 / M5-02 / M6-04', note:'识别卡（封面/标题/UP/时长/共 3P/P 选择）+ 清晰度单选 + 电视单选 + 主按钮', v:{k:'SESS', ball:'idle', sheet:'p5', login:'vip', p5:{mode:'normal', q:'auto', device:'客厅电视'}, sess:S({st:'Idle'})}},
+    {id:'P5', name:'投屏面板 · 空态', prd:'M3-03', note:'「没找到 B 站链接」+ 手动粘贴输入框 + 「去 B 站复制链接」三步指引', v:{k:'SESS', ball:'idle', sheet:'p5', login:'vip', p5:{mode:'empty'}, sess:S({st:'Idle'})}},
+    {id:'P5', name:'投屏面板 · 非大会员', prd:'M4-07 / M5-04', note:'1080P60 / 1080P+ 置灰并标「需大会员」，自动档上限 1080P 并说明', v:{k:'SESS', ball:'idle', sheet:'p5', login:'novip', p5:{mode:'normal', q:'auto', device:'客厅电视'}, sess:S({st:'Idle'})}}
+  ]},
+  {g:'I 悬浮球专题', s:'I 悬浮球专题', d:'常驻模式 / 长按菜单 / 拖拽吸附 / 隐藏恢复', items:[
+    {id:'I1', name:'常驻模式 · 桌面', prd:'M2-01 / M10-04', note:'「设置 → 悬浮球 → 始终显示」开启后，桌面与其他 App 也常驻显示；底图为中性灰阶占位，不含任何品牌视觉', v:{k:'I', mock:'desktop'}},
+    {id:'I2', name:'常驻模式 · 其他 App 前台', prd:'M2-01', note:'默认关闭（仅 B 站前台显示）；开启「始终显示」后在其他 App 也可见，浅色页上球体加 1px 深描边保持可辨认', v:{k:'I', mock:'article'}},
+    {id:'I3', name:'长按快捷菜单', prd:'M2-07', note:'长按 500ms 触发；本板为投屏中态，三项均可用（隐藏悬浮球（本次）/ 打开设置 / 结束投屏）。空闲态「结束投屏」置灰并说明「当前没有投屏会话」', v:{k:'I', scene:'menu'}},
+    {id:'I4', name:'拖拽吸附', prd:'M2-02', note:'拖拽中球 opacity .85 且离开边缘；左右虚线为吸附目标，松手吸附最近边缘并记忆位置；顶部 28dp / 底部 56dp 为安全区，不遮挡 B 站导航与播放控制', v:{k:'I', scene:'drag'}},
+    {id:'I5', name:'隐藏后的恢复入口', prd:'M2-08', note:'隐藏后不会自动出现；通知栏常驻普通通知（非媒体控制）给「显示悬浮球」按钮，首页同样可恢复', v:{k:'I', mock:'desktop', notif:'hidden'}}
+  ]},
+  {g:'E 投屏进度', s:'E 投屏进度', d:'四阶段进度与超时降级', items:[
+    {id:'P6', name:'投屏进度 · 阶段 2', prd:'M7-01 / M7-02', note:'步骤条「正在准备播放（1080P60）…」+ 进度条 + 预计剩余秒数 + 可取消', v:{k:'SESS', ball:'loading', sheet:'p6', p6:{stage:1}, sess:S({st:'Preparing'})}},
+    {id:'P6', name:'投屏进度 · 准备超时', prd:'M7-04 / M9-11', note:'错误条「准备超时」+「试试降到 720P 再试一次。」+ [重试][降到 720P]', v:{k:'SESS', ball:'loading', sheet:'p6', p6:{stage:1, fail:true}, sess:S({st:'Preparing'})}}
+  ]},
+  {g:'F 投屏控制 · 进度条七态', s:'F 投屏控制', d:'控制面板 + 进度条七态', items:[
+    {id:'P7-1', name:'正常播放', prd:'M8-01 / M8-02', note:'进度条 normal；时间码 12:34 / 45:02 等宽；音量 60%', v:{k:'SESS', ball:'casting', sheet:'p7', sess:S()}},
+    {id:'P7-2', name:'已暂停', prd:'M8-01', note:'顶栏文案切「已暂停」，主按钮切播放图标，进度停止推进', v:{k:'SESS', ball:'casting', sheet:'p7', sess:S({st:'Paused'})}},
+    {id:'P7-3', name:'拖动中（气泡 → 18:20）', prd:'M8-03', note:'按下即 dragging，thumb 放大 + 光晕，气泡随位置更新；拖动中不发 seek', v:{k:'SESS', ball:'casting', sheet:'p7', pgState:'dragging', sess:S({pos:1100})}},
+    {id:'P7-4', name:'seeking（正在跳转…）', prd:'M8-03 / NF-30', note:'松手后进度条 loading + 目标位脉冲段 + 「正在跳转…」，控制按钮短暂置灰', v:{k:'SESS', ball:'casting', sheet:'p7', pgState:'seeking', sess:S({st:'Seeking', pos:1100})}},
+    {id:'P7-5', name:'seek 成功（Toast）', prd:'M8-03', note:'进度跳到 18:21，一次性轻提示「已跳转到 18:21」，1.5s 自动消失', v:{k:'SESS', ball:'casting', sheet:'p7', pgState:'success', toast:'已跳转到 18:21', toastFresh:true, sess:S({pos:1101})}},
+    {id:'P7-6', name:'seek 失败回滚', prd:'M8-05 / M9-16', note:'200ms 回弹到电视实际值 12:30，轨道警示描边 + 错误条 [重试][知道了]', v:{k:'SESS', ball:'casting', sheet:'p7', pgState:'rollback', err:{kind:'warn', title:'电视无响应', body:'已恢复到 12:30', acts:[{l:'重试',a:'err-retry'},{l:'知道了',a:'err-ok'}]}, sess:S({pos:750})}},
+    {id:'P7-6b', name:'连续 2 次失败', prd:'M8-05', note:'不再自动重试：错误条改「该内容暂不支持跳转」，进度条进入 locked 不可拖', v:{k:'SESS', ball:'casting', sheet:'p7', pgState:'locked', err:{kind:'warn', title:'该内容暂不支持跳转', body:'可以试试「快退 / 快进 10 秒」', acts:[{l:'知道了',a:'err-ok'}]}, sess:S({pos:750, locked:true})}},
+    {id:'P7-7', name:'不可 seek（直播）', prd:'M8-06 / M9-18', note:'进度条置灰无 thumb 无热区，时间码不灰；快退/快进 10 秒同步置灰，播放/音量/停止仍可用', v:{k:'SESS', ball:'casting', sheet:'p7', pgState:'locked', sess:S({live:true, locked:true})}}
+  ]},
+  {g:'G 系统与边缘', s:'G 系统与边缘', d:'断连 / 小条 / 通知栏 / 停止确认', items:[
+    {id:'P7-8', name:'电视断连', prd:'M9-17 / M8-11', note:'控制面板降饱和 + 错误条「连接已断开」[重连][重新投屏]；进度条 offline，时间码不灰', v:{k:'SESS', ball:'error', sheet:'p7', pgState:'offline', sess:S({st:'Disconnected'})}},
+    {id:'P7-9', name:'最小化悬浮小条', prd:'M8-10 / M2-09', note:'44dp 小条含设备名 + 细进度 + 时间 + 暂停 + 停止；叠在播放页上不遮挡播放控制条', v:{k:'SESS', ball:'casting', mini:true, sess:S()}},
+    {id:'P8', name:'通知栏 · 播放中', prd:'M8-09', note:'常驻媒体通知：进度 + 快退10 / 暂停 / 快进10 / 停止 + 展开态设备名与音量，与面板实时同步', v:{k:'SESS', ball:'casting', sheet:'p7', notif:true, sess:S()}},
+    {id:'P8', name:'通知栏 · 暂停 + 断连', prd:'M8-09 / M9-17', note:'通知卡切播放图标 + 「连接已断开」，进度条停走，与面板保持一致', v:{k:'SESS', ball:'error', sheet:'p7', notif:true, pgState:'offline', sess:S({st:'Disconnected'})}},
+    {id:'P7', name:'停止确认弹层', prd:'M8-08', note:'「停止投屏？」+「电视将停止播放。」+ [停止][继续观看]，确认键为 danger solid', v:{k:'SESS', ball:'casting', sheet:'p7', stop:true, sess:S()}}
+  ]},
+  {g:'H 配置与次级页', s:'H 配置与次级页', d:'设置 / 关于 / 诊断 / 历史 / 统计', items:[
+    {id:'P10', name:'设置', prd:'M10-01~M10-09', note:'账号 / 默认清晰度 / 默认设备 / 悬浮球（不透明度滑杆 30–100%）/ 存储', v:{k:'P10'}},
+    {id:'P11', name:'关于与免责声明', prd:'M10-06 / NF-24', note:'版本号 + 免责声明全文 + 隐私说明（不收集上传 / 日志脱敏）', v:{k:'P11'}},
+    {id:'P12', name:'诊断信息', prd:'M10-07 / NF-20', note:'当前编码 AVC + 脱敏日志块（SESSDATA=***）+ 一键复制（不含 Cookie）', v:{k:'P12'}},
+    {id:'P13', name:'历史记录', prd:'M11-01 / M11-02', note:'封面 + 标题 + 清晰度 + 设备 + 时间；每项带「再投一次」', v:{k:'P13'}},
+    {id:'P13', name:'历史记录 · 空态', prd:'M11-01', note:'空态给一句原因 + 一个动作，不做插图', v:{k:'P13', empty:true}},
+    {id:'P14', name:'本地统计', prd:'M10-08', note:'三张等宽数字卡，数值以「—」占位；仅本地计算，不上传', v:{k:'P14'}}
+  ]}
+];
+let boardCount = 0;
+let gFilter = null;
+function buildGallery(){
+  const el = document.getElementById('gallery');
+  boardCount = 0;
+  el.innerHTML = GALLERY.map(function(g, gi){
+    const cards = g.items.map(function(it){
+      boardCount++;
+      return '<figure class="gcard">'
+        + '<div class="gthumb"><div class="gscale">'+renderScreen(it.v)+'</div></div>'
+        + '<figcaption class="gcap"><span class="gid">'+g.g.charAt(0)+boardCount+'</span><b>'+it.id+' '+it.name+'</b><span class="gprd">'+it.prd+'</span><span class="gnote">'+it.note+'</span></figcaption>'
+        + '</figure>';
+    }).join('');
+    return '<section class="grp" data-gi="'+gi+'"><div class="grp-h">'+g.g+'<span>'+g.items.length+' 板</span><em class="grp-d">'+(g.d||'')+'</em></div><div class="grid">'+cards+'</div></section>';
+  }).join('');
+  buildGnav();
+  applyFilter();
+}
+/* 吸顶分组导航：点 chip 只显示该分组，再点一次或点「全部」恢复 */
+function buildGnav(){
+  const nav = document.getElementById('gnav');
+  let total = 0;
+  GALLERY.forEach(function(g){ total += g.items.length; });
+  nav.innerHTML = '<button class="gchip" type="button" data-gi="all" aria-pressed="true">全部<em>'+total+'</em></button>'
+    + GALLERY.map(function(g,i){
+      return '<button class="gchip" type="button" data-gi="'+i+'" aria-pressed="false">'+(g.s||g.g)+'<em>'+g.items.length+'</em></button>';
+    }).join('');
+  if(!nav.dataset.bound){
+    nav.dataset.bound = '1';
+    nav.addEventListener('click', function(e){
+      const b = e.target.closest('.gchip');
+      if(!b) return;
+      const v = b.dataset.gi;
+      if(v === 'all') gFilter = null;
+      else gFilter = (gFilter === +v) ? null : +v;
+      applyFilter();
+    });
+  }
+}
+function applyFilter(){
+  document.querySelectorAll('#gallery .grp').forEach(function(sec){
+    sec.hidden = (gFilter !== null && +sec.dataset.gi !== gFilter);
+  });
+  document.querySelectorAll('#gnav .gchip').forEach(function(b){
+    const key = (gFilter === null) ? 'all' : String(gFilter);
+    b.setAttribute('aria-pressed', b.dataset.gi === key ? 'true' : 'false');
+  });
+}
+
+/* ==================================================================
+   12. SPEC（Tab3 组件墙 / 色板 / 字体 / 图标）
+   ================================================================== */
+const PAL_OV = [
+  ['--bc-ov-s0','#0D1213','小条 / 球 / 通知卡底'],
+  ['--bc-ov-s1','#141B1C','面板主体（sheet 底）'],
+  ['--bc-ov-s2','#1C2526','面板内卡片 / 输入 / 气泡'],
+  ['--bc-ov-s3','#263131','悬停 / 激活 / 选中底'],
+  ['--bc-ov-text-1','#F2F5F5','主文字 / 时间码'],
+  ['--bc-ov-text-2','#A9B6B5','次文字 / 总时长'],
+  ['--bc-ov-text-3','#7C8A8A','三级文字 / 元信息'],
+  ['--bc-accent','#2DD4BF','进度填充 / 激活 / 主按钮底'],
+  ['--bc-ov-track-off','#465152','置灰轨道（不可 seek）']
+];
+const PAL_PG = [
+  ['--bc-pg-bg','#F3F5F5','页面底（禁止纯白铺满）'],
+  ['--bc-pg-card','#FFFFFF','卡片 / 列表容器'],
+  ['--bc-pg-sunken','#EAEFEF','凹陷区 / 日志块 / 输入'],
+  ['--bc-pg-border','#E3E9E9','卡片描边 / 分割线'],
+  ['--bc-pg-text-1','#0E1514','标题 / 正文'],
+  ['--bc-pg-text-2','#4A5858','次文字 / 副标题'],
+  ['--bc-pg-text-3','#637373','元信息 / 说明'],
+  ['--bc-accent-ink','#0F766E','浅色表面强调色（唯一）'],
+  ['--bc-pg-track','#DFE6E6','浅色页滑杆轨道']
+];
+const PAL_SEM = [
+  ['--bc-success','#4ADE80','成功（深色表面）'],
+  ['--bc-success-ink','#15803D','成功（浅色表面）'],
+  ['--bc-warning','#F2B33D','降级 / 可继续的异常'],
+  ['--bc-warning-ink','#7A5300','警告（浅色表面）'],
+  ['--bc-danger','#FF6B6B','失败 / 断连（深色表面）'],
+  ['--bc-danger-ink','#C0364D','失败（浅色表面）'],
+  ['--bc-danger-solid','#C93038','停止确认按钮'],
+  ['--bc-bili-pink','#FB7299','仅来源徽标 / 大会员徽标']
+];
+function swatch(list, el){
+  document.getElementById(el).innerHTML = list.map(function(p){
+    return '<div class="sw"><span class="sw-c" style="background:'+p[1]+'"></span><div class="sw-t">'
+      + '<div class="sw-n">'+p[0]+'</div><div class="sw-v">'+p[1]+'</div><div class="sw-u">'+p[2]+'</div></div></div>';
+  }).join('');
+}
+function buildSpec(){
+  swatch(PAL_OV,'palOv'); swatch(PAL_PG,'palPg'); swatch(PAL_SEM,'palSem');
+
+  const TYPES = [
+    ['Display 28 / 700','投屏悬浮球','font-size:28px;font-weight:700;line-height:1.25'],
+    ['H1 22 / 600','使用前请了解','font-size:22px;font-weight:600;line-height:1.3'],
+    ['H2 18 / 600','扫码登录','font-size:18px;font-weight:600;line-height:1.35'],
+    ['H3 17 / 600','投屏到电视','font-size:17px;font-weight:600;line-height:1.4'],
+    ['Body 15 / 400','本工具为个人自用/学习研究的辅助投屏工具','font-size:15px;font-weight:400;line-height:1.55'],
+    ['Label 12 / 500','清晰度 · 电视设备','font-size:12px;font-weight:500;line-height:1.4;letter-spacing:.02em'],
+    ['时间码 15 / 500 mono','12:34 / 45:02','font-family:var(--bc-font-num);font-size:15px;font-weight:500;font-variant-numeric:tabular-nums']
+  ];
+  document.getElementById('typeScale').innerHTML = TYPES.map(function(t){
+    return '<div class="type-row"><code>'+t[0]+'</code><span style="'+t[2]+';color:var(--bc-pg-text-1)">'+t[1]+'</span></div>';
+  }).join('');
+
+  const btnSet = function(){
+    return '<button class="bc-btn is-primary">开始投屏</button>'
+      + '<button class="bc-btn is-secondary">重新搜索</button>'
+      + '<button class="bc-btn is-ghost">稍后再说</button>'
+      + '<button class="bc-btn is-danger">停止投屏</button>'
+      + '<button class="bc-btn is-danger-solid">停止</button>'
+      + '<button class="bc-btn is-primary" disabled>开始投屏</button>';
+  };
+  document.getElementById('wallBtnOv').innerHTML = '<div class="ov" style="display:flex;flex-wrap:wrap;gap:10px;align-items:center">'+btnSet()+'</div>';
+  document.getElementById('wallBtnPg').innerHTML = '<div class="pg" style="display:flex;flex-wrap:wrap;gap:10px;align-items:center">'+btnSet()+'</div>';
+
+  document.getElementById('wallMisc').innerHTML = '<div class="ov" style="display:grid;gap:16px">'
+    + '<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">'
+      + '<span class="bc-pill is-casting"><i></i>正在投屏</span>'
+      + '<span class="bc-pill is-ok"><i></i>已开启</span>'
+      + '<span class="bc-pill is-warn"><i></i>搜索中</span>'
+      + '<span class="bc-pill is-danger"><i></i>已断开</span>'
+      + '<span class="bc-pill"><i></i>已暂停</span>'
+      + '<span class="bc-pill is-source">B 站</span>'
+      + '<span class="bc-pill is-member">大会员</span>'
+    + '</div>'
+    + '<div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center">'
+      + '<div class="bc-toast is-static">'+ic('check',16)+'<span>已跳转到 12:34</span></div>'
+      + '<div class="p7-vol" style="width:240px"><button class="bc-iconbtn" aria-label="静音">'+ic('volume',20)+'</button>'
+        + '<div class="bc-slider"><div class="bc-slider__track"><div class="bc-slider__fill" style="width:60%"></div><div class="bc-slider__thumb" style="left:60%"></div></div></div>'
+        + '<span class="bc-num t13 c2" style="min-width:42px;text-align:right">60%</span></div>'
+      + '<button class="bc-switch" aria-checked="true" aria-label="开关示例"></button>'
+      + '<button class="bc-switch" aria-checked="false" aria-label="开关示例"></button>'
+    + '</div>'
+    + '<div style="display:grid;gap:10px;max-width:420px">'
+      + errorbar({kind:'danger', title:'连接已断开', body:'电视可能已停止播放。重连后会自动恢复到原来的进度。', acts:[{l:'重连',a:'noop'},{l:'重新投屏',a:'noop'}]})
+      + errorbar({kind:'warn', title:'电视无响应', body:'已恢复到 12:30', acts:[{l:'重试',a:'noop'},{l:'知道了',a:'noop'}]})
+      + errorbar({kind:'info', title:'播放结束', body:'可以重新播放，或继续下一集。', acts:[{l:'重新播放',a:'noop'}]})
+    + '</div>'
+    + '<div class="bc-sheet is-static" style="max-width:400px">'
+      + '<div class="bc-sheet__handle"></div>'
+      + '<div class="bc-sheet__head"><span class="bc-sheet__title">投屏到电视</span><button class="bc-iconbtn" aria-label="关闭">'+ic('close',20)+'</button></div>'
+      + '<p class="t13 c2" style="margin-top:6px">底部面板：圆角 20dp 顶角 + 抓手 + 48dp Header；入场 200ms，收起 160ms，总时长 ≤220ms</p>'
+    + '</div>'
+    + '</div>';
+
+  document.getElementById('wallBall').innerHTML = ['idle','loading','casting','error'].map(function(s){
+    return '<div class="ov" style="position:relative;display:grid;place-items:center;width:104px;height:96px;border-radius:12px;background:var(--bc-mk-2)">'
+      + ball(s).replace('class="bc-ball"','class="bc-ball is-static"')
+      + '<span style="position:absolute;bottom:6px;font-size:10px;font-family:var(--bc-font-num);color:var(--bc-ov-text-3)">'+s+'</span></div>';
+  }).join('');
+
+  /* 悬浮球规格（3 倍放大 168px + 尺寸 / 不透明度 / 安全区 / 常驻模式） */
+  document.getElementById('ballSpec').innerHTML =
+    '<div class="ballspec">'
+      + '<div class="bs-fig">'
+        + '<div class="bs-canvas">'
+          + '<span class="bs-edge"></span>'
+          + '<span class="bs-gap"></span>'
+          + '<span class="bs-tag" style="top:12px;right:12px">贴边 8dp</span>'
+          + '<div class="bs-ball">'+ic('cast',72)+'</div>'
+          + '<div class="bs-op">'
+            + '<span><b>opacity .6</b> <em>默认</em></span>'
+            + '<span><b>.36</b> <em>3s 非交互</em></span>'
+            + '<span><b>.85</b> <em>拖拽中</em></span>'
+            + '<span><b>.9</b> <em>面板展开</em></span>'
+          + '</div>'
+          + '<div class="bs-pos">初始位 · 右侧中部</div>'
+          + '<div class="bs-dim"><span>56dp · 直径</span></div>'
+        + '</div>'
+        + '<div class="bs-facts">'
+          + '<span class="bs-fact">直径 <b>56dp</b></span>'
+          + '<span class="bs-fact">热区 <b>≥48dp</b></span>'
+          + '<span class="bs-fact">贴边距 <b>8dp</b></span>'
+          + '<span class="bs-fact">初始位 <b>右侧中部</b></span>'
+          + '<span class="bs-fact">不透明度下限 <b>30%</b></span>'
+        + '</div>'
+      + '</div>'
+      + '<div class="bs-notes">'
+        + '<div class="bs-card"><h4>尺寸与触达</h4><p>直径 56dp，触控热区不小于 48dp；贴边距 8dp，初始位于屏幕右侧中部。可拖拽，松手吸附最近边缘并记忆位置（M2-02）。</p></div>'
+        + '<div class="bs-card"><h4>不透明度规则</h4><p>默认 60%；3 秒无交互降到 36%；拖拽中 85%；面板展开 90%。设置里可调 30%–100%，低于 30% 视为不可见（M2-03 / M10-04）。</p></div>'
+        + '<div class="bs-card"><h4>安全区</h4><p>不遮挡底部 56dp 导航与播放控制条，也不压住视频进度条；吸附在左右边缘时始终让出这两块区域（M2-02）。</p></div>'
+        + '<div class="bs-card"><h4>常驻模式</h4>'
+          + '<div class="bs-cmp"><span class="k">默认</span><span>仅 B 站 App 前台显示，离开 1 秒内隐藏（M2-01）</span></div>'
+          + '<div class="bs-cmp"><span class="k">开启「始终显示」</span><span>桌面与其他 App 也常驻显示（设置 → 悬浮球 → 始终显示，M10-04）</span></div>'
+        + '</div>'
+      + '</div>'
+    + '</div>';
+
+  const states = [
+    ['normal','normal · 可点可拖'],
+    ['dragging','dragging · 气泡 → 18:20'],
+    ['seeking','seeking · 正在跳转…'],
+    ['success','success · + Toast'],
+    ['rollback','rollback · 回弹 12:30'],
+    ['locked','locked · 不可拖'],
+    ['offline','offline · 断连']
+  ];
+  document.getElementById('wallProg').innerHTML = states.map(function(p){
+    const o = {state:p[0], pos:p[0]==='dragging'?1100:(p[0]==='rollback'||p[0]==='locked'?750:754), dur:2702, bubble:'→ 18:20',
+      pulse: p[0]==='seeking',
+      note: p[0]==='seeking' ? '<span class="bc-spinner"></span>正在跳转…' : (p[0]==='locked'||p[0]==='offline' ? ic('info',14)+'<span>该内容不支持拖动进度</span>' : '')};
+    return '<div class="wcell"><div class="ov">'+progress(o)+'</div><div class="wcell-t">'+p[1]+'</div></div>';
+  }).join('');
+
+  document.getElementById('ruler').innerHTML = [4,8,12,16,20,24,32,40].map(function(n){
+    return '<div><i style="height:'+(n*2)+'px"></i><span>'+n+'</span></div>';
+  }).join('');
+  document.getElementById('radii').innerHTML = [['6','xs'],['10','sm'],['12','md'],['14','lg'],['20','xl'],['999','pill']].map(function(r){
+    return '<div><i style="border-radius:'+r[0]+'px"></i><span>'+r[1]+' '+r[0]+'</span></div>';
+  }).join('');
+  document.getElementById('durList').innerHTML = '<div><span class="bc-num">120ms</span> · 按压反馈 / 开关 / 胶囊</div>'
+    + '<div><span class="bc-num">180ms</span> · 悬停 / 收起 / scrim</div>'
+    + '<div><span class="bc-num">200–220ms</span> · 面板入场（总时长 ≤220ms）</div>'
+    + '<div><span class="bc-num">900ms</span> · 悬浮球 Loading 旋转（线性）</div>'
+    + '<div class="c3" style="font-size:12px;margin-top:6px">禁止弹跳、禁止旋转 >360°、禁止 ≥2 处循环动画；prefers-reduced-motion 下全部关闭。</div>';
+
+  document.getElementById('icList').innerHTML = Object.keys(IC).map(function(k){
+    return '<div class="icitem">'+ic(k,24)+'<span>'+k+'</span></div>';
+  }).join('');
+}
+
+/* ==================================================================
+   13. INIT
+   ================================================================== */
+function switchTab(n){
+  ['1','2','3'].forEach(function(t){
+    document.getElementById('tab-'+t).hidden = (t !== n);
+  });
+  document.querySelectorAll('.ch-tab').forEach(function(b){
+    b.setAttribute('aria-selected', b.dataset.tab === n ? 'true' : 'false');
+  });
+  if(n === '2' && !boardCount) buildGallery();
+}
+document.querySelector('.ch-tabs').addEventListener('click', function(e){
+  const b = e.target.closest('.ch-tab');
+  if(b) switchTab(b.dataset.tab);
+});
+
+/* 设备框按视口高度 / 宽度等比缩放：窄屏下手机优先，保证整机可见 */
+function fitStage(){
+  const dev = document.querySelector('.stage .dev');
+  if(!dev) return;
+  const s = Math.min(1, (window.innerWidth - 24) / 436, (window.innerHeight - 128) / 939);
+  if(s < 1){
+    dev.style.transform = 'scale(' + s.toFixed(4) + ')';
+    dev.style.transformOrigin = 'top center';
+    dev.style.marginBottom = (-(1 - s) * 939).toFixed(1) + 'px';
+  } else {
+    dev.style.transform = '';
+    dev.style.marginBottom = '';
+  }
+}
+/* 顶栏在窄屏会换行，同步吸顶偏移，避免分组导航被遮住 */
+function syncChromeH(){
+  const h = document.querySelector('.ch-top');
+  if(h) document.documentElement.style.setProperty('--ch-h', h.offsetHeight + 'px');
+}
+window.addEventListener('resize', function(){ fitStage(); syncChromeH(); });
+if(window.ResizeObserver){ new ResizeObserver(fitStage).observe(document.querySelector('.stage')); }
+
+buildSteps();
+buildConsole();
+buildSpec();
+gotoStep(0);
+switchTab('1');
+fitStage();
+syncChromeH();
+</script>
+</body>
+</html>
